@@ -10,6 +10,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/diag"
 	"github.com/Sebas1705/WinForge/internal/install"
+	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/mcpkit"
 	"github.com/Sebas1705/WinForge/internal/sched"
 	"github.com/Sebas1705/WinForge/internal/system"
@@ -28,7 +29,14 @@ func RealEnv(version string) *mcpkit.Env {
 	return &mcpkit.Env{
 		Version: version,
 		Catalog: func() (*catalog.Catalog, error) {
-			once.Do(func() { cat, cerr = catalog.Load(catalogdata.FS) })
+			once.Do(func() {
+				cat, cerr = catalog.Load(catalogdata.FS)
+				if cerr == nil {
+					if dir, derr := localrecipes.DefaultDir(); derr == nil {
+						_, _ = localrecipes.Attach(cat, dir) // approved local recipes only
+					}
+				}
+			})
 			return cat, cerr
 		},
 		Snapshot: system.Snapshot,

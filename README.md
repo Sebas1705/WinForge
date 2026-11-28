@@ -16,7 +16,7 @@ WinForge scans the PC, shows which apps of a **curated catalog** are installed, 
 
 - **Catalog**: 870+ apps (a large share open source, filterable), each pinned to a [winget](https://github.com/microsoft/winget-pkgs) package. winget manifests carry the vendor's own installer URL and a SHA-256, and are moderated - that is the reliability this project builds on instead of re-hosting or scraping installers.
 - **Profiles**: 40+ — base (Essentials, Everyday, Creator, Gaming, Runtimes, Open-source essentials, Privacy, System tools, …) and developer (Developer base, Java/Kotlin, Android, Web/Node, Python, Go, Rust, .NET, C/C++, Containers, Cloud, Databases, AI tooling). Profiles `extend` each other and apps `require` each other, so `dev-rust` brings the MSVC build tools Rust links with, in the right order.
-- **Recipes**: vetted, idempotent post-install steps (Git defaults, `rustup default stable-msvc`, WSL 2 as default, long paths, Developer Mode, `ANDROID_HOME`).
+- **Recipes**: vetted, idempotent post-install steps (Git defaults, `rustup default stable-msvc`, WSL 2 as default, long paths, Developer Mode, `ANDROID_HOME`), sign-in speed-ups (no startup delay, no reopened apps, a launcher's autostart off, Docker Desktop opening at sign-in), a Steam game install request (Wallpaper Engine). Your own recipes can join them, one file each, once you approve their hash.
 - **Detection**: winget's inventory, the Uninstall registry keys, PATH and known folders - so tools installed by hand or by a version manager count as installed.
 - **Install what you choose**: a whole profile, a subset of it (per-app checkboxes), or a single app from the catalog.
 - **Updates**: lists catalog apps that have a newer version (parsed from `winget upgrade`, locale-independent) and updates the ones you tick. Apps outside the catalog are never touched.
@@ -47,6 +47,7 @@ WinForge scans the PC, shows which apps of a **curated catalog** are installed, 
 | Catalog apps | `catalogdata/apps/*.yml`, embedded in the binary | Only through winget, with the manifest's hashed installer |
 | Recipes | `catalogdata/recipes/*.yml`, embedded | Yes - this is the only place scripts exist, reviewed in PRs |
 | Profile files (yours or imported) | JSON, data only | **No.** They reference catalog ids and recipe ids; unknown ids are dropped, unknown fields rejected |
+| Local recipes (yours) | YAML in `%APPDATA%\WinForge\recipes`, ids `local-*` | Only after you approve the SHA-256 of the exact file (`winforge-cli recipes approve`); one changed byte revokes it. A profile can name one but never carry it. See [ADR 0001](docs/adr/0001-local-recipes.md) |
 
 `winforge-verify` checks every catalog entry against `microsoft/winget-pkgs`: the package exists, its **publisher matches the one the catalog expects** (catches hijacked or typosquatted ids), and every installer is HTTPS. It writes `catalog.lock.json` (version, publisher, installer hosts and hashes) so any change is a reviewable diff. CI runs it on every push and weekly. It reads winget-pkgs from one shallow, blobless, sparse git clone (`-source http` uses the GitHub API instead); lookups GitHub keeps rate limiting are reported as unverified and keep their previous lock entry instead of failing the run.
 
@@ -84,6 +85,7 @@ internal/
   services/      third-party services and their start mode
   tasks/         third-party scheduled tasks that start at sign-in or boot
   origstate/     the original state of what WinForge changed, so it can be restored
+  localrecipes/  your own recipes, approved by the hash of the exact file
   startup/       what starts with Windows, and switching it on and off without deleting it
   storage/       cleanup categories, old project folders, virtual disks, biggest files and folders, duplicates, Recycle Bin
 cmd/winforge-cli headless: scan | profiles | plan | apply | script | configure | export | check
@@ -185,6 +187,8 @@ go run ./cmd/winforge-cli scan
 ```
 
 Requires Go 1.26, Node 22 and the [Wails CLI](https://wails.io) v2.
+
+`winforge-cli plan|apply|script|configure` take a catalog profile id, the id of a profile made in the app, or `--file profile.json`, so a profile can be applied on a PC where it was never saved. `winforge-cli recipes` lists your own recipes (`%APPDATA%\WinForge\recipes`), shows their script and SHA-256, and approves or revokes an exact file; the CLI is a release asset (`WinForge-cli-<tag>-windows-amd64.exe`).
 
 `winforge-cli` is made for scripts. Every command accepts `--json` (stdout is one JSON document, human logs go to stderr), `--quiet`, `--no-color`, `--yes`/`--non-interactive` and `--timeout <duration>`, and nothing ever waits for input. Exit codes are the same everywhere: 0 ok, 1 finished with failures, 2 usage, 3 another run in progress, 4 winget missing, 5 data unreadable, 6 timeout, 7 administrator rights needed, 8 finished but a restart is needed. With `--yes`, `apply` refuses (exit 7) a plan that needs administrator rights when the shell is not elevated, instead of raising a UAC prompt. `--json` documents start with `schema`, `command`, `ok`, `exitCode` and `error`; fields are only ever added. `go run ./cmd/winforge-eol` refreshes the end-of-support table (`-check` compares without writing); the app never fetches it.
 

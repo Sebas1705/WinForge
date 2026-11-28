@@ -7,7 +7,7 @@ import (
 )
 
 // commands lists every subcommand, in the order of the usage text. The help test walks it.
-var commands = []string{"scan", "profiles", "plan", "apply", "script", "configure", "health", "updates", "export", "check"}
+var commands = []string{"scan", "profiles", "plan", "apply", "script", "configure", "health", "updates", "export", "check", "recipes"}
 
 type helpEntry struct {
 	usage string // after "usage: winforge-cli "
@@ -25,12 +25,12 @@ and PATH only.
 
 With --json: profiles[] (id, kind, name).
 `},
-	"plan": {"plan <profile> [--json] [--quiet] [--timeout <time>]", `Shows what applying a profile would do on this PC. Nothing is changed.
+	"plan": {"plan <profile|--file <profile.json>> [--json] [--quiet] [--timeout <time>]", `Shows what applying a profile would do on this PC. Nothing is changed.
 
 With --json: profile, alreadyInstalled[], steps[] (kind, id, name, version, admin), skippedRecipes[],
 needsAdmin.
 `},
-	"apply": {"apply <profile> [--json] [--quiet] [--yes] [--timeout <time>]", `Installs what is missing from a profile, then runs its recipes. A failed app does not stop the
+	"apply": {"apply <profile|--file <profile.json>> [--json] [--quiet] [--yes] [--timeout <time>]", `Installs what is missing from a profile, then runs its recipes. A failed app does not stop the
 others; steps that depend on it are skipped.
 
 Only one run happens at a time (it shares its lock with "updates"). With --yes (or
@@ -43,11 +43,11 @@ With --json: profile, alreadyInstalled[], skippedRecipes[], needsAdmin, rebootRe
 {ok, failed, skipped} and steps[] (id, kind, name, result ok|failed|skipped, reason, message,
 from, to, reboot, admin). from and to are the version installed before and after.
 `},
-	"script": {"script <profile> [--json] [--quiet] [--timeout <time>]", `Prints a PowerShell script that installs what is missing from a profile. Nothing is run.
+	"script": {"script <profile|--file <profile.json>> [--json] [--quiet] [--timeout <time>]", `Prints a PowerShell script that installs what is missing from a profile. Nothing is run.
 
 With --json: profile, script.
 `},
-	"configure": {"configure <profile> [--json]", `Prints the profile as a winget configure file (apps only).
+	"configure": {"configure <profile|--file <profile.json>> [--json]", `Prints the profile as a winget configure file (apps only).
 
 With --json: profile, format ("winget-configure"), content.
 `},
@@ -61,6 +61,19 @@ With --json: machine, findings[] (key, group, severity, params, winget), okCount
 installed versions.
 
 With --json: profile (the profile document itself).
+`},
+	"recipes": {"recipes [list | show <id> | approve <id> <sha256> | revoke <id>] [--json]", `Your own recipes: YAML files in %APPDATA%\WinForge\recipes, one recipe per file, with an id that
+starts with "local-". A local recipe never runs by itself. "list" shows each one with its state
+(unapproved, approved, changed since it was approved, invalid); "show <id>" prints its script and the
+SHA-256 of the exact file; "approve <id> <sha256>" lets that file run, and only that file: if a single
+byte changes, the approval no longer applies and the state is "changed" until you read it and approve
+again. "revoke <id>" takes the approval back.
+
+Profiles only name recipe ids. A profile from somebody else can name "local-x" but cannot bring its code:
+it runs only if you approved a file with that id on this PC. plan, apply and script then include it.
+
+With --json: dir and recipes[] (id, file, sha256, state, problem, description, admin, after; show adds
+check and powershell). Exit 1 when approve is refused (wrong hash, invalid file), 2 for an unknown id.
 `},
 	"check": {"check <file.json> [--json]", `Validates a profile file against the catalog. Unknown apps and recipes are reported, not fatal.
 

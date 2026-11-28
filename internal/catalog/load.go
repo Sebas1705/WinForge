@@ -159,6 +159,9 @@ func (c *Catalog) Validate() []error {
 	}
 	for _, id := range sortedKeys(c.Recipes) {
 		r := c.Recipes[id]
+		if strings.HasPrefix(r.ID, "local-") && !r.Local {
+			add("recipe %q: the local- prefix is reserved for recipes a person keeps on their own PC", r.ID)
+		}
 		if r.Description == "" || strings.TrimSpace(r.PowerShell) == "" {
 			add("recipe %q: description and powershell are required", r.ID)
 		}

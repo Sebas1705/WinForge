@@ -16,6 +16,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/cliout"
 	"github.com/Sebas1705/WinForge/internal/exitcode"
 	"github.com/Sebas1705/WinForge/internal/install"
+	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/planrun"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/sched"
@@ -32,14 +33,29 @@ type deps struct {
 	readFile func(string) ([]byte, error)
 	health   func(ctx context.Context, withUpdates bool) (*healthOut, error)
 	updates  func(args []string, o cliout.Options, out, errw io.Writer) int
+	// profileStore is where the profiles made in the app are kept; recipesDir is the folder of local recipes.
+	profileStore func() (*profile.Store, error)
+	recipesDir   func() (string, error)
 }
 
 func realDeps() deps {
 	return deps{
-		catalog:  func() (*catalog.Catalog, error) { return catalog.Load(catalogdata.FS) },
-		snapshot: system.Snapshot,
-		exec:     install.OSExecutor{},
-		elevated: system.IsElevated,
+		catalog: func() (*catalog.Catalog, error) {
+			cat, err := catalog.Load(catalogdata.FS)
+			if err != nil {
+				return nil, err
+			}
+			// Local recipes join only when their exact bytes were approved (see `recipes`).
+			if dir, derr := localrecipes.DefaultDir(); derr == nil {
+				_, _ = localrecipes.Attach(cat, dir)
+			}
+			return cat, nil
+		},
+		profileStore: profile.DefaultStore,
+		recipesDir:   localrecipes.DefaultDir,
+		snapshot:     system.Snapshot,
+		exec:         install.OSExecutor{},
+		elevated:     system.IsElevated,
 		lockPath: func() (string, error) {
 			dir, err := sched.DefaultDir() // the same lock as `updates`: two winget runs must not overlap
 			return filepath.Join(dir, "run.lock"), err
@@ -61,6 +77,8 @@ type cmdCtx struct {
 	d    deps
 	cmd  string
 	cat  *catalog.Catalog
+	// file is the value of --file: a profile file to use instead of a profile id.
+	file string
 }
 
 // printf writes a command's result for a person. With --json the document is the result, so
@@ -177,6 +195,13 @@ func run(ctx context.Context, args []string, out, errw io.Writer, d deps) int {
 	if cmd == "updates" { // before the catalog loads
 		return d.updates(rest[1:], o, out, errw)
 	}
+	if takesFile(cmd) {
+		var ferr string
+		rest, c.file, ferr = takeFile(rest)
+		if ferr != "" {
+			return c.usageErr(ferr)
+		}
+	}
 	for _, a := range rest[1:] {
 		if strings.HasPrefix(a, "-") {
 			return c.usageErr(fmt.Sprintf("unknown option %q", a))
@@ -206,8 +231,51 @@ func run(ctx context.Context, args []string, out, errw io.Writer, d deps) int {
 		return c.exportCmd(pargs)
 	case "check":
 		return c.checkCmd(pargs)
+	case "recipes":
+		return c.recipesCmd(pargs)
 	}
 	return exitcode.Usage
+}
+
+// takesFile says whether a command accepts --file <profile.json> in place of a profile id.
+func takesFile(cmd string) bool {
+	switch cmd {
+	case "plan", "apply", "script", "configure":
+		return true
+	}
+	return false
+}
+
+// takeFile removes `--file <path>` (or `--file=<path>`) from args, wherever it stands after the
+// command, and returns the path. msg is a usage mistake when the option has no value or is repeated.
+func takeFile(args []string) (rest []string, file, msg string) {
+	rest = append(rest, args[0])
+	seen := false
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		var val string
+		switch {
+		case a == "--file":
+			if i+1 >= len(args) {
+				return nil, "", "--file needs a path"
+			}
+			i++
+			val = args[i]
+		case strings.HasPrefix(a, "--file="):
+			val = strings.TrimPrefix(a, "--file=")
+		default:
+			rest = append(rest, a)
+			continue
+		}
+		if seen {
+			return nil, "", "--file was given twice"
+		}
+		if val == "" {
+			return nil, "", "--file needs a path"
+		}
+		seen, file = true, val
+	}
+	return rest, file, ""
 }
 
 func hasFlag(args []string, f string) bool { return contains(args, f) }
@@ -413,15 +481,10 @@ type applyDoc struct {
 type stepJSON = planrun.Step
 
 func (c *cmdCtx) profileCmd(args []string) int {
-	if len(args) != 1 {
-		return c.usageErr("")
+	id, name, res, code, ok := c.target(args)
+	if !ok {
+		return code
 	}
-	id := args[0]
-	res, err := c.cat.Resolve(id)
-	if err != nil {
-		return c.usageErr(err.Error())
-	}
-	name := c.cat.Profiles[id].Name
 	if c.cmd == "configure" {
 		b, err := profile.WingetConfigure(name, res.Apps, res.Recipes, c.cat)
 		if err != nil {
@@ -464,6 +527,69 @@ func (c *cmdCtx) profileCmd(args []string) int {
 		return c.done(code, detail, msg, &doc.Envelope, doc)
 	}
 	return c.apply(id, plan, installed, serr)
+}
+
+// target works out which profile a command is about: a catalog profile id, the id of a profile made
+// in the app (the profiles folder), or --file <profile.json>. ok is false when the command is over
+// and code is its exit code.
+func (c *cmdCtx) target(args []string) (id, name string, res *catalog.Resolved, code int, ok bool) {
+	if c.file != "" {
+		if len(args) != 0 {
+			return "", "", nil, c.usageErr("give a profile id or --file, not both"), false
+		}
+		b, err := c.d.readFile(c.file)
+		if err != nil {
+			return "", "", nil, c.fail(exitcode.Data, "unreadable", err.Error()), false
+		}
+		imp, err := profile.Import(b, c.cat)
+		if err != nil {
+			return "", "", nil, c.fail(exitcode.Data, "invalid", err.Error()), false
+		}
+		return c.resolveImported(imp)
+	}
+	if len(args) != 1 {
+		return "", "", nil, c.usageErr(""), false
+	}
+	id = args[0]
+	if p := c.cat.Profiles[id]; p != nil {
+		r, err := c.cat.Resolve(id)
+		if err != nil {
+			return "", "", nil, c.usageErr(err.Error()), false
+		}
+		return id, p.Name, r, exitcode.OK, true
+	}
+	if c.d.profileStore != nil {
+		if s, err := c.d.profileStore(); err == nil {
+			if list, err := s.List(c.cat); err == nil {
+				for _, p := range list {
+					if p.ID == id {
+						// List dropped what this catalog does not know; re-reading the file would only repeat that.
+						return c.resolveImported(&profile.Imported{Profile: p})
+					}
+				}
+			}
+		}
+	}
+	return "", "", nil, c.usageErr(fmt.Sprintf("unknown profile %q (not a catalog profile and not in your profiles folder; use --file for a file)", id)), false
+}
+
+func (c *cmdCtx) resolveImported(imp *profile.Imported) (id, name string, res *catalog.Resolved, code int, ok bool) {
+	if len(imp.UnknownApps) > 0 {
+		c.warnf("warning: %d apps are not in this catalog and were left out: %s\n", len(imp.UnknownApps), strings.Join(imp.UnknownApps, ", "))
+	}
+	for _, r := range imp.UnknownRecipes {
+		if strings.HasPrefix(r, localrecipes.Prefix) {
+			c.warnf("warning: local recipe %s is not approved on this PC and will not run (see: winforge-cli recipes)\n", r)
+		} else {
+			c.warnf("warning: recipe %s is not in this catalog and was left out\n", r)
+		}
+	}
+	p := imp.Profile
+	r, err := c.cat.ResolveProfile(&p)
+	if err != nil {
+		return "", "", nil, c.fail(exitcode.Data, "invalid", err.Error()), false
+	}
+	return p.ID, p.Name, r, exitcode.OK, true
 }
 
 func nz(s []string) []string {

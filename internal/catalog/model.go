@@ -100,6 +100,9 @@ type Recipe struct {
 	Admin bool   `yaml:"admin,omitempty" json:"admin,omitempty"`
 	// After lists app ids that must be installed first.
 	After []string `yaml:"after,omitempty" json:"after,omitempty"`
+	// Local is true for a recipe the person keeps on their own PC and approved by its hash
+	// (internal/localrecipes). The embedded catalog never sets it.
+	Local bool `yaml:"-" json:"local,omitempty"`
 }
 
 // DetectOverlay adds registry rules to an app without touching its

@@ -19,12 +19,16 @@ const usage = `usage:
   winforge-cli apply <profile>          install what is missing, then run recipes
   winforge-cli script <profile>         print a PowerShell script for what is missing
   winforge-cli configure <profile>      print the profile as a winget configure file (apps only)
+                                        (<profile> is a catalog id, the id of a profile made in the app,
+                                        or --file <profile.json>)
   winforge-cli health [updates]         check firmware, drivers, storage and security (read-only)
   winforge-cli updates [--mode notify|apply] [--scheduled]
                                         check for updates, or update what may be updated unattended
                                         (see: winforge-cli updates --help)
   winforge-cli export <id> [pin]        write this PC's catalog apps as a profile (stdout)
   winforge-cli check <file.json>        validate a profile file against the catalog
+  winforge-cli recipes [list|show <id>|approve <id> <sha256>|revoke <id>]
+                                        your own recipes: read them, then approve the exact file
 
 global options: --json --quiet --no-color --yes --timeout <time>
   winforge-cli <command> --help         describes a command, its --json document and its exit codes`
