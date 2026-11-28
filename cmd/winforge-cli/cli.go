@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Sebas1705/WinForge/catalogdata"
+	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/cliout"
 	"github.com/Sebas1705/WinForge/internal/exitcode"
@@ -33,9 +34,23 @@ type deps struct {
 	readFile func(string) ([]byte, error)
 	health   func(ctx context.Context, withUpdates bool) (*healthOut, error)
 	updates  func(args []string, o cliout.Options, out, errw io.Writer) int
-	// profileStore is where the profiles made in the app are kept; recipesDir is the folder of local recipes.
+	// profileStore is where the profiles made in the app are kept; recipes is where local recipes are
+	// read from and where this PC's approvals are kept.
 	profileStore func() (*profile.Store, error)
-	recipesDir   func() (string, error)
+	recipes      func() (localrecipes.Sources, error)
+}
+
+// configuredProfileStore is the profiles folder the person chose in the app (for example one inside
+// Google Drive), or the default folder when they chose none or it is not available right now.
+func configuredProfileStore() (*profile.Store, error) {
+	if cs, err := appconfig.DefaultStore(); err == nil {
+		if cfg, lerr := cs.Load(); lerr == nil && cfg.ProfilesDir != "" && filepath.IsAbs(cfg.ProfilesDir) {
+			if profile.CheckDir(cfg.ProfilesDir) == nil {
+				return &profile.Store{Dir: filepath.Clean(cfg.ProfilesDir)}, nil
+			}
+		}
+	}
+	return profile.DefaultStore()
 }
 
 func realDeps() deps {
@@ -46,13 +61,13 @@ func realDeps() deps {
 				return nil, err
 			}
 			// Local recipes join only when their exact bytes were approved (see `recipes`).
-			if dir, derr := localrecipes.DefaultDir(); derr == nil {
-				_, _ = localrecipes.Attach(cat, dir)
+			if src, derr := localrecipes.DefaultSources(); derr == nil {
+				_, _ = src.Attach(cat)
 			}
 			return cat, nil
 		},
-		profileStore: profile.DefaultStore,
-		recipesDir:   localrecipes.DefaultDir,
+		profileStore: configuredProfileStore,
+		recipes:      localrecipes.DefaultSources,
 		snapshot:     system.Snapshot,
 		exec:         install.OSExecutor{},
 		elevated:     system.IsElevated,

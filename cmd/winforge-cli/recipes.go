@@ -18,6 +18,7 @@ import (
 type recipesDoc struct {
 	cliout.Envelope
 	Dir     string       `json:"dir"`
+	Dirs    []string     `json:"dirs"`
 	Recipes []recipeJSON `json:"recipes"`
 }
 
@@ -62,10 +63,10 @@ func (c *cmdCtx) recipesCmd(args []string) int {
 	if len(args) > 0 {
 		sub, args = args[0], args[1:]
 	}
-	if c.d.recipesDir == nil {
+	if c.d.recipes == nil {
 		return c.fail(exitcode.Data, "no-recipes-dir", "the recipes folder is not available")
 	}
-	dir, err := c.d.recipesDir()
+	src, err := c.d.recipes()
 	if err != nil {
 		return c.fail(exitcode.Data, "no-recipes-dir", "the recipes folder is not available: "+err.Error())
 	}
@@ -74,53 +75,53 @@ func (c *cmdCtx) recipesCmd(args []string) int {
 		if len(args) != 0 {
 			return c.usageErr("recipes list takes no arguments")
 		}
-		return c.recipesList(dir)
+		return c.recipesList(src)
 	case "show":
 		if len(args) != 1 {
 			return c.usageErr("recipes show needs a recipe id")
 		}
-		return c.recipesShow(dir, args[0])
+		return c.recipesShow(src, args[0])
 	case "approve":
 		if len(args) != 2 {
 			return c.usageErr("recipes approve needs a recipe id and the SHA-256 shown by `recipes show`")
 		}
-		if err := localrecipes.Approve(dir, args[0], args[1], c.cat); err != nil {
+		if err := src.Approve(args[0], args[1], c.cat); err != nil {
 			return c.fail(exitcode.Failures, "not-approved", err.Error())
 		}
 		c.printf("approved %s (%s)\n", args[0], strings.ToLower(args[1]))
-		return c.recipesAfterChange(dir)
+		return c.recipesAfterChange(src)
 	case "revoke":
 		if len(args) != 1 {
 			return c.usageErr("recipes revoke needs a recipe id")
 		}
-		if err := localrecipes.Revoke(dir, args[0]); err != nil {
+		if err := localrecipes.Revoke(src.Approvals, args[0]); err != nil {
 			return c.fail(exitcode.Data, "unwritable", err.Error())
 		}
 		c.printf("revoked %s\n", args[0])
-		return c.recipesAfterChange(dir)
+		return c.recipesAfterChange(src)
 	}
 	return c.usageErr(fmt.Sprintf("unknown recipes command %q", sub))
 }
 
 // recipesAfterChange ends approve and revoke with the document of the new state.
-func (c *cmdCtx) recipesAfterChange(dir string) int {
-	entries, err := localrecipes.Scan(dir, c.cat)
+func (c *cmdCtx) recipesAfterChange(src localrecipes.Sources) int {
+	entries, err := src.Scan(c.cat)
 	if err != nil {
 		return c.fail(exitcode.Data, "unreadable", err.Error())
 	}
-	doc := &recipesDoc{Dir: dir, Recipes: []recipeJSON{}}
+	doc := &recipesDoc{Dir: src.Approvals, Dirs: src.Dirs, Recipes: []recipeJSON{}}
 	for _, e := range entries {
 		doc.Recipes = append(doc.Recipes, toRecipeJSON(e, false))
 	}
 	return c.done(exitcode.OK, "", "", &doc.Envelope, doc)
 }
 
-func (c *cmdCtx) recipesList(dir string) int {
-	entries, err := localrecipes.Scan(dir, c.cat)
+func (c *cmdCtx) recipesList(src localrecipes.Sources) int {
+	entries, err := src.Scan(c.cat)
 	if err != nil {
 		return c.fail(exitcode.Data, "unreadable", err.Error())
 	}
-	doc := &recipesDoc{Dir: dir, Recipes: []recipeJSON{}}
+	doc := &recipesDoc{Dir: src.Approvals, Dirs: src.Dirs, Recipes: []recipeJSON{}}
 	for _, e := range entries {
 		j := toRecipeJSON(e, false)
 		doc.Recipes = append(doc.Recipes, j)
@@ -135,13 +136,13 @@ func (c *cmdCtx) recipesList(dir string) int {
 		c.printf("%s\n", line)
 	}
 	if len(entries) == 0 {
-		c.printf("no local recipes in %s\n", dir)
+		c.printf("no local recipes in %s\n", strings.Join(src.Dirs, ", "))
 	}
 	return c.done(exitcode.OK, "", "", &doc.Envelope, doc)
 }
 
-func (c *cmdCtx) recipesShow(dir, id string) int {
-	entries, err := localrecipes.Scan(dir, c.cat)
+func (c *cmdCtx) recipesShow(src localrecipes.Sources, id string) int {
+	entries, err := src.Scan(c.cat)
 	if err != nil {
 		return c.fail(exitcode.Data, "unreadable", err.Error())
 	}
@@ -164,8 +165,8 @@ func (c *cmdCtx) recipesShow(dir, id string) int {
 		if j.State != "approved" && j.Problem == "" {
 			c.printf("\nTo allow exactly this file to run:  winforge-cli recipes approve %s %s\n", id, e.SHA256)
 		}
-		doc := &recipesDoc{Dir: dir, Recipes: []recipeJSON{j}}
+		doc := &recipesDoc{Dir: src.Approvals, Dirs: src.Dirs, Recipes: []recipeJSON{j}}
 		return c.done(exitcode.OK, "", "", &doc.Envelope, doc)
 	}
-	return c.fail(exitcode.Usage, "unknown-recipe", fmt.Sprintf("no local recipe %q in %s", id, dir))
+	return c.fail(exitcode.Usage, "unknown-recipe", fmt.Sprintf("no local recipe %q in %s", id, strings.Join(src.Dirs, ", ")))
 }

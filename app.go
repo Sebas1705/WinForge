@@ -106,8 +106,8 @@ func NewApp() *App {
 		panic(err)
 	}
 	// Recipes the person wrote and approved by hash (winforge-cli recipes) join the catalog at start.
-	if dir, derr := localrecipes.DefaultDir(); derr == nil {
-		if _, lerr := localrecipes.Attach(cat, dir); lerr != nil {
+	if src, derr := localrecipes.DefaultSources(); derr == nil {
+		if _, lerr := src.Attach(cat); lerr != nil {
 			log.Printf("winforge: local recipes: %v", lerr)
 		}
 	}

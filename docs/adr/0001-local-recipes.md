@@ -30,6 +30,11 @@
   CLI says so.
 - `winforge-cli plan|apply|script|configure` accept `--file <profile.json>` and the id of a profile made in the app, in
   addition to catalog profile ids (a catalog id always wins over a stored one).
+- Recipes are also read from the `recipes` folder inside the profiles folder the person chose (for example one in Google
+  Drive or OneDrive), so one synced folder can carry profile and recipes to every PC. **Approvals never sync**: they are
+  kept in `%APPDATA%\WinForge\recipes\approved.json` on each PC, and an `approved.json` inside the synced folder is ignored.
+  A folder that is writable by a sync service is therefore never trusted by itself. The same id in two folders makes both unusable.
+- `winforge-cli` finds profiles in that chosen folder too, not only in the default one.
 - A file must hold exactly one recipe, be a regular file (links are not followed), be at most 256 KB, and have a unique id
   among the files. A damaged `approved.json` is an error and approves nothing.
 
@@ -38,8 +43,9 @@
 - Benefits: one profile can rebuild apps and the personal setup; the code that runs on a PC is code its owner read, pinned by
   hash; nothing about imported profiles or the catalog gets weaker.
 - Costs: approval is per PC and per exact file, so editing a recipe means approving it again (deliberate). A recipe that only
-  starts a script elsewhere (for example in a cloned repository) pins only the stub, not what the stub calls; recipes should
-  say so, and put everything that matters inside the file.
+  starts a script elsewhere (for example in a cloned repository) pins only the stub, not what the stub calls. A recipe that
+  runs files from a synced folder should therefore carry the hash of those files and check it on a private copy before running
+  (the windows-setup exporter does: it hashes the whole `setup` tree into every recipe).
 - Not covered: the desktop app has no screen for approving yet (use the CLI); it reads approvals when it starts.
 - Checked by: `internal/localrecipes` tests (no use before approval, stale after a change, bad hashes, bad files, duplicate
   ids, damaged `approved.json`), the catalog test that reserves the prefix, and `cmd/winforge-cli` tests (a plan never

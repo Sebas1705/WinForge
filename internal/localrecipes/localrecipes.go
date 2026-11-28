@@ -24,6 +24,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
+	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/catalog"
 )
 
@@ -64,26 +65,65 @@ func DefaultDir() (string, error) {
 	return filepath.Join(base, "WinForge", "recipes"), nil
 }
 
+// Sources is where local recipes are read from and where their approvals are kept. The two are
+// separate on purpose: recipes may live in a folder that a service such as Google Drive or OneDrive
+// syncs between PCs, but an approval must stay on the PC where the person gave it. If approvals
+// travelled with the recipes, approving on one PC would approve on all of them.
+type Sources struct {
+	Approvals string   // folder that holds approved.json (always this PC's)
+	Dirs      []string // folders of .yml recipe files
+}
+
+// SyncedSubdir is the folder, inside the profiles folder the person chose, that holds recipes.
+const SyncedSubdir = "recipes"
+
+// DefaultSources is %APPDATA%\WinForge\recipes plus, when the person keeps their profiles in a folder
+// of their own (for example inside Google Drive), the "recipes" folder inside it. Approvals are always
+// kept in %APPDATA%\WinForge\recipes.
+func DefaultSources() (Sources, error) {
+	dir, err := DefaultDir()
+	if err != nil {
+		return Sources{}, err
+	}
+	s := Sources{Approvals: dir, Dirs: []string{dir}}
+	if store, serr := appconfig.DefaultStore(); serr == nil {
+		if cfg, lerr := store.Load(); lerr == nil && cfg.ProfilesDir != "" && filepath.IsAbs(cfg.ProfilesDir) {
+			synced := filepath.Join(filepath.Clean(cfg.ProfilesDir), SyncedSubdir)
+			if st, e := os.Stat(synced); e == nil && st.IsDir() {
+				s.Dirs = append(s.Dirs, synced)
+			}
+		}
+	}
+	return s, nil
+}
+
 // Scan reads every .yml file of dir. A missing folder is no recipes, not an error. Each file holds
 // exactly one recipe; files are checked one by one and a bad one is reported on its Entry, not fatal.
 func Scan(dir string, cat *catalog.Catalog) ([]Entry, error) {
-	names, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	approved, err := readApprovals(dir)
+	return Sources{Approvals: dir, Dirs: []string{dir}}.Scan(cat)
+}
+
+// Scan reads the recipes of every folder of the sources, with the approvals of this PC.
+func (s Sources) Scan(cat *catalog.Catalog) ([]Entry, error) {
+	approved, err := readApprovals(s.Approvals)
 	if err != nil {
 		return nil, err
 	}
 	var out []Entry
-	for _, n := range names {
-		if n.IsDir() || !strings.EqualFold(filepath.Ext(n.Name()), ".yml") {
+	for _, dir := range s.Dirs {
+		names, err := os.ReadDir(dir)
+		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		out = append(out, readEntry(filepath.Join(dir, n.Name()), cat, approved))
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if n.IsDir() || !strings.EqualFold(filepath.Ext(n.Name()), ".yml") {
+				continue
+			}
+			out = append(out, readEntry(filepath.Join(dir, n.Name()), cat, approved))
+		}
 	}
 	// Two files claiming one id cannot both be right: neither is used.
 	count := map[string]int{}
@@ -178,7 +218,12 @@ func firstLine(s string) string {
 // found, so a caller can report the rest. The catalog is not changed for a recipe that is unapproved,
 // stale or broken.
 func Attach(cat *catalog.Catalog, dir string) ([]Entry, error) {
-	entries, err := Scan(dir, cat)
+	return Sources{Approvals: dir, Dirs: []string{dir}}.Attach(cat)
+}
+
+// Attach is Attach for every folder of the sources.
+func (s Sources) Attach(cat *catalog.Catalog) ([]Entry, error) {
+	entries, err := s.Scan(cat)
 	if err != nil {
 		return nil, err
 	}
@@ -193,11 +238,17 @@ func Attach(cat *catalog.Catalog, dir string) ([]Entry, error) {
 // Approve records that the person has read the recipe with this id and accepts exactly the bytes
 // whose hash is sha. The hash must be the file's current hash: a mistyped or outdated one is refused.
 func Approve(dir, id, sha string, cat *catalog.Catalog) error {
+	return Sources{Approvals: dir, Dirs: []string{dir}}.Approve(id, sha, cat)
+}
+
+// Approve is Approve for every folder of the sources; the approval is written to this PC's folder.
+func (s Sources) Approve(id, sha string, cat *catalog.Catalog) error {
+	dir := s.Approvals
 	sha = strings.ToLower(strings.TrimSpace(sha))
 	if !sha256Pattern.MatchString(sha) {
 		return errors.New("the hash must be 64 hexadecimal characters (SHA-256)")
 	}
-	entries, err := Scan(dir, cat)
+	entries, err := s.Scan(cat)
 	if err != nil {
 		return err
 	}

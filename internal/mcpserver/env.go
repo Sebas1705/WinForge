@@ -32,8 +32,8 @@ func RealEnv(version string) *mcpkit.Env {
 			once.Do(func() {
 				cat, cerr = catalog.Load(catalogdata.FS)
 				if cerr == nil {
-					if dir, derr := localrecipes.DefaultDir(); derr == nil {
-						_, _ = localrecipes.Attach(cat, dir) // approved local recipes only
+					if src, derr := localrecipes.DefaultSources(); derr == nil {
+						_, _ = src.Attach(cat) // approved local recipes only
 					}
 				}
 			})

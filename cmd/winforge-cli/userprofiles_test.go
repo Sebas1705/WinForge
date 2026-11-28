@@ -34,7 +34,9 @@ func userRig(t *testing.T) (*rig, string, string) {
 		_, _ = localrecipes.Attach(cat, recipes)
 		return cat, nil
 	}
-	r.d.recipesDir = func() (string, error) { return recipes, nil }
+	r.d.recipes = func() (localrecipes.Sources, error) {
+		return localrecipes.Sources{Approvals: recipes, Dirs: []string{recipes}}, nil
+	}
 	r.d.profileStore = func() (*profile.Store, error) { return &profile.Store{Dir: profiles}, nil }
 	return r, recipes, profiles
 }

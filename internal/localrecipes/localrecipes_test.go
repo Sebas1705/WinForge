@@ -219,3 +219,39 @@ func TestTheCatalogReservesThePrefix(t *testing.T) {
 		t.Fatal("a non-local recipe with the local- prefix must be rejected by Validate")
 	}
 }
+
+// Recipes may live in a synced folder, but an approval is this PC's: approving writes next to this PC's
+// folder, never into the synced one, and a synced approved.json is never read.
+func TestSyncedRecipesAreApprovedOnThisPCOnly(t *testing.T) {
+	pc, synced, cat := t.TempDir(), filepath.Join(t.TempDir(), "recipes"), newCat(t)
+	write(t, synced, "hello.yml", goodRecipe)
+	src := Sources{Approvals: pc, Dirs: []string{pc, synced}}
+
+	entries, err := src.Scan(cat)
+	if err != nil || len(entries) != 1 || entries[0].Approved {
+		t.Fatalf("a synced recipe must be found but unapproved: %v %v", entries, err)
+	}
+	// An approved.json that arrived with the synced folder must not approve anything.
+	write(t, synced, approvalsFile, `{"local-hello": "`+entries[0].SHA256+`"}`)
+	if entries, _ = src.Scan(cat); entries[0].Approved {
+		t.Fatal("an approvals file inside the synced folder approved a recipe")
+	}
+
+	if err := src.Approve("local-hello", entries[0].SHA256, cat); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(pc, approvalsFile)); err != nil {
+		t.Fatalf("the approval was not kept on this PC: %v", err)
+	}
+	cat = newCat(t)
+	if _, err := src.Attach(cat); err != nil || cat.Recipes["local-hello"] == nil {
+		t.Fatalf("approved synced recipe did not join the catalog: %v", err)
+	}
+
+	// The same id in both folders is ambiguous: neither is used.
+	write(t, pc, "hello-again.yml", goodRecipe)
+	cat = newCat(t)
+	if _, err := src.Attach(cat); err != nil || cat.Recipes["local-hello"] != nil {
+		t.Fatalf("a duplicated id was used: %v", err)
+	}
+}
