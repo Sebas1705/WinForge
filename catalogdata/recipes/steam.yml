@@ -1,0 +1,21 @@
+# Games that live in Steam, not in winget. Steam is the app, and the game is the account's: WinForge can only
+# ask Steam to start the install, and says so when the game is not there yet.
+
+- id: steam-wallpaper-engine
+  description: Ask Steam to install Wallpaper Engine (a paid Steam game, so the signed-in Steam account has to own it).
+  after: [steam]
+  check: |
+    $paths = @()
+    $root = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    if ($root) {
+        $paths += $root
+        $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
+        if (Test-Path $vdf) {
+            foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) { $paths += ($m.Groups[1].Value -replace '\\\\', '\') }
+        }
+    }
+    foreach ($p in $paths) { if (Test-Path (Join-Path $p 'steamapps\appmanifest_431960.acf')) { exit 0 } }
+    exit 1
+  powershell: |
+    Start-Process 'steam://install/431960'
+    'Steam was asked to install Wallpaper Engine (app 431960). If a Steam window opens, confirm the install there; it needs a signed-in account that owns the game.'

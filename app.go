@@ -20,6 +20,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/health"
 	"github.com/Sebas1705/WinForge/internal/history"
 	"github.com/Sebas1705/WinForge/internal/install"
+	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/startup"
@@ -103,6 +104,12 @@ func NewApp() *App {
 		// The catalog is embedded and covered by tests; failing here means a
 		// broken build, not a user error.
 		panic(err)
+	}
+	// Recipes the person wrote and approved by hash (winforge-cli recipes) join the catalog at start.
+	if src, derr := localrecipes.DefaultSources(); derr == nil {
+		if _, lerr := src.Attach(cat); lerr != nil {
+			log.Printf("winforge: local recipes: %v", lerr)
+		}
 	}
 	app := newApp(cat, profile.DefaultStore, install.DefaultPendingStore)
 	if c, err := appconfig.DefaultStore(); err != nil {

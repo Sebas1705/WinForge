@@ -78,6 +78,13 @@ jobs:
           New-Item -ItemType Directory -Force build/bin | Out-Null
           go build -trimpath -ldflags "-X main.version=${{ env.TAG }}" -o build/bin/winforge-mcp.exe ./cmd/winforge-mcp
           if (-not (Test-Path build/bin/winforge-mcp.exe)) { throw "winforge-mcp.exe was not built" }
+      - name: Build winforge-cli
+        # The headless CLI is a release asset too, so a new PC can apply a profile file without building it:
+        # WinForge-cli-<tag>-windows-amd64.exe plan|apply --file my-profile.json
+        shell: pwsh
+        run: |
+          go build -trimpath -o build/bin/winforge-cli.exe ./cmd/winforge-cli
+          if (-not (Test-Path build/bin/winforge-cli.exe)) { throw "winforge-cli.exe was not built" }
       - name: Build app and installer
         run: wails build -nsis -ldflags "-X main.version=${{ env.TAG }}"
       - name: Collect artifacts
@@ -86,6 +93,7 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item "build/bin/WinForge.exe" "dist/WinForge-$env:TAG-windows-amd64.exe"
           Copy-Item "build/bin/winforge-mcp.exe" "dist/WinForge-mcp-$env:TAG-windows-amd64.exe"
+          Copy-Item "build/bin/winforge-cli.exe" "dist/WinForge-cli-$env:TAG-windows-amd64.exe"
           $installer = Get-ChildItem "build/bin" -Filter "*installer.exe" | Select-Object -First 1
           if (-not $installer) { throw "no installer artifact found" }
           # The in-app updater looks for exactly this suffix and verifies the

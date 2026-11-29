@@ -1,0 +1,135 @@
+# Sign-in and startup tweaks. Every recipe here changes only the signed-in user's own settings (HKCU),
+# needs no administrator rights and is idempotent. Nothing is deleted: turning a launcher's autostart
+# off uses the same StartupApproved flag as Task Manager and WinForge's Startup page, so the same
+# switch turns it back on (internal/startup/approved.go documents the 12-byte value).
+#
+# They are generic on purpose: each one is something anybody might want after a fresh install, and a
+# profile opts in by naming the id. Settings that are one person's own (their scheduled tasks, their
+# dashboard) do not belong here: they are local recipes (internal/localrecipes).
+
+- id: signin-fast-startup
+  description: Start the programs of your sign-in right away instead of after Windows' built-in delay of about ten seconds.
+  check: |
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'
+    $p = Get-ItemProperty $k -ErrorAction SilentlyContinue
+    if ($p -and $p.StartupDelayInMSec -eq 0 -and $p.WaitForIdleState -eq 0) { exit 0 } else { exit 1 }
+  powershell: |
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    Set-ItemProperty $k -Name StartupDelayInMSec -Type DWord -Value 0
+    Set-ItemProperty $k -Name WaitForIdleState -Type DWord -Value 0
+    'Sign-in programs now start without the built-in delay (takes effect at the next sign-in).'
+
+- id: signin-no-reopen-apps
+  description: Do not reopen the apps that were running when Windows shut down or restarted.
+  check: |
+    $p = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction SilentlyContinue
+    if ($p -and $p.RestartApps -eq 0) { exit 0 } else { exit 1 }
+  powershell: |
+    $k = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    Set-ItemProperty $k -Name RestartApps -Type DWord -Value 0
+    'Apps are no longer reopened at sign-in.'
+
+- id: autostart-off-battlenet
+  description: Stop Battle.net from starting when you sign in (its Run entry stays, and the Startup page turns it back on).
+  after: [battlenet]
+  check: |
+    $n = 'Battle.net'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if (-not $run -or -not ($run.PSObject.Properties.Name -contains $n)) { exit 0 }
+    $b = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name $n -ErrorAction SilentlyContinue).$n
+    if ($b -and $b.Length -ge 4 -and ($b[0] -band 1) -eq 1) { exit 0 } else { exit 1 }
+  powershell: |
+    $n = 'Battle.net'
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name $n -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+    "Autostart of $n is off."
+
+- id: autostart-off-epic-games
+  description: Stop Epic Games Launcher from starting when you sign in (its Run entry stays, and the Startup page turns it back on).
+  after: [epic-games]
+  check: |
+    $n = 'EpicGamesLauncher'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if (-not $run -or -not ($run.PSObject.Properties.Name -contains $n)) { exit 0 }
+    $b = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name $n -ErrorAction SilentlyContinue).$n
+    if ($b -and $b.Length -ge 4 -and ($b[0] -band 1) -eq 1) { exit 0 } else { exit 1 }
+  powershell: |
+    $n = 'EpicGamesLauncher'
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name $n -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+    "Autostart of $n is off."
+
+- id: autostart-off-riot-client
+  description: Stop Riot Client from starting when you sign in (its Run entry stays, and the Startup page turns it back on).
+  check: |
+    $n = 'RiotClient'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if (-not $run -or -not ($run.PSObject.Properties.Name -contains $n)) { exit 0 }
+    $b = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name $n -ErrorAction SilentlyContinue).$n
+    if ($b -and $b.Length -ge 4 -and ($b[0] -band 1) -eq 1) { exit 0 } else { exit 1 }
+  powershell: |
+    $n = 'RiotClient'
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name $n -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+    "Autostart of $n is off."
+
+- id: autostart-off-overwolf
+  description: Stop Overwolf from starting when you sign in (its Run entry stays, and the Startup page turns it back on).
+  check: |
+    $n = 'Overwolf'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if (-not $run -or -not ($run.PSObject.Properties.Name -contains $n)) { exit 0 }
+    $b = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name $n -ErrorAction SilentlyContinue).$n
+    if ($b -and $b.Length -ge 4 -and ($b[0] -band 1) -eq 1) { exit 0 } else { exit 1 }
+  powershell: |
+    $n = 'Overwolf'
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name $n -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+    "Autostart of $n is off."
+
+- id: autostart-off-opera-gx-assistant
+  description: Stop Opera GX Browser Assistant from starting when you sign in (its Run entry stays, and the Startup page turns it back on).
+  after: [opera-gx]
+  check: |
+    $n = 'Opera GX Browser Assistant'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if (-not $run -or -not ($run.PSObject.Properties.Name -contains $n)) { exit 0 }
+    $b = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name $n -ErrorAction SilentlyContinue).$n
+    if ($b -and $b.Length -ge 4 -and ($b[0] -band 1) -eq 1) { exit 0 } else { exit 1 }
+  powershell: |
+    $n = 'Opera GX Browser Assistant'
+    $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name $n -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+    "Autostart of $n is off."
+
+- id: autostart-off-docker-desktop
+  description: Stop Docker Desktop from opening at sign-in, both its Run entry and its own autostart setting. Run it again if Docker puts them back.
+  after: [docker-desktop]
+  check: |
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    if ($run -and ($run.PSObject.Properties.Name -contains 'Docker Desktop')) { exit 1 }
+    $s = Join-Path $env:APPDATA 'Docker\settings-store.json'
+    if ((Test-Path $s) -and ((Get-Content $s -Raw) -match '"AutoStart"\s*:\s*true')) { exit 1 }
+    exit 0
+  powershell: |
+    Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Docker Desktop' -ErrorAction SilentlyContinue
+    $s = Join-Path $env:APPDATA 'Docker\settings-store.json'
+    if (Test-Path $s) {
+        if (Get-Process 'Docker Desktop' -ErrorAction SilentlyContinue) {
+            # Docker rewrites its settings when it exits, so editing them now would be undone.
+            'Docker Desktop is running: its Run entry is removed, but its own setting is left alone. Run this again after closing it.'
+            return
+        }
+        $txt = Get-Content $s -Raw
+        if ($txt -match '"AutoStart"\s*:\s*true') {
+            [IO.File]::WriteAllText($s, ($txt -replace '"AutoStart"\s*:\s*true', '"AutoStart": false'), (New-Object Text.UTF8Encoding($false)))
+        }
+    }
+    'Docker Desktop will not open at sign-in.'
