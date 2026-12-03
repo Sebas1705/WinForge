@@ -429,7 +429,8 @@ func (a *App) SaveProfile(p catalog.Profile) error {
 	if store == nil {
 		return errStorageUnavailable
 	}
-	return store.Save(p)
+	// Ids this PC cannot show (unapproved local recipes, apps of a newer catalog) stay in the file.
+	return store.SaveKeeping(p, a.cat)
 }
 
 // DeleteProfile removes a user profile.

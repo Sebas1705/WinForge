@@ -126,15 +126,19 @@ func (s Sources) Scan(cat *catalog.Catalog) ([]Entry, error) {
 		}
 	}
 	// Two files claiming one id cannot both be right: neither is used.
-	count := map[string]int{}
+	files := map[string][]string{}
 	for _, e := range out {
 		if e.ID != "" {
-			count[e.ID]++
+			files[e.ID] = append(files[e.ID], e.File)
 		}
 	}
 	for i := range out {
-		if out[i].ID != "" && count[out[i].ID] > 1 && out[i].Problem == "" {
-			out[i].Problem = "another file in the folder has the same id"
+		if same := files[out[i].ID]; len(same) > 1 && out[i].Problem == "" {
+			other := same[0]
+			if other == out[i].File {
+				other = same[1]
+			}
+			out[i].Problem = "another file has the same id, so neither is used: " + other
 			out[i].Approved = false
 		}
 	}
