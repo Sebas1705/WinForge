@@ -17,7 +17,7 @@ func settingsProblems(cs *appconfig.Store, src localrecipes.Sources, cat *catalo
 	cfg, err := cs.Load()
 	switch {
 	case err != nil:
-		out = append(out, fmt.Sprintf("the settings file is not used: %v (in JSON, write a Windows path with / or \\)", err))
+		out = append(out, fmt.Sprintf("the settings file is not used: %v (in JSON, write a Windows path with / or doubled backslashes)", err))
 	case cfg.ProfilesDir != "" && !filepath.IsAbs(cfg.ProfilesDir):
 		out = append(out, fmt.Sprintf("the profiles folder %q is not a full path, so it is not used", cfg.ProfilesDir))
 	case cfg.ProfilesDir != "":
