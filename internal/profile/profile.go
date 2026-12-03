@@ -294,7 +294,7 @@ func (s *Store) List(cat *catalog.Catalog) ([]catalog.Profile, error) {
 			mod = info.ModTime()
 		}
 		cand := found{imp.Profile, mod, e.Name() == imp.Profile.ID+".json"}
-		if prev, ok := byID[imp.Profile.ID]; !ok || cand.mod.After(prev.mod) || (cand.mod.Equal(prev.mod) && cand.canonical && !prev.canonical) {
+		if prev, ok := byID[imp.Profile.ID]; !ok || newer(cand.mod, cand.canonical, prev.mod, prev.canonical) {
 			byID[imp.Profile.ID] = cand
 		}
 	}
