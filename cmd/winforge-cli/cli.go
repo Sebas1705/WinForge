@@ -21,6 +21,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/planrun"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/sched"
+	appsettings "github.com/Sebas1705/WinForge/internal/settings"
 	"github.com/Sebas1705/WinForge/internal/system"
 )
 
@@ -40,6 +41,8 @@ type deps struct {
 	recipes      func() (localrecipes.Sources, error)
 	// settings reports damaged or unavailable settings of the person (see settingsProblems).
 	settings func(*catalog.Catalog) []string
+	// backup is where `backup` reads app settings from.
+	backup func() (appsettings.Roots, appsettings.Runner)
 }
 
 // configuredProfileStore is the profiles folder the person chose in the app (for example one inside
@@ -71,9 +74,12 @@ func realDeps() deps {
 		profileStore: configuredProfileStore,
 		recipes:      localrecipes.DefaultSources,
 		settings:     realSettingsProblems,
-		snapshot:     system.Snapshot,
-		exec:         install.OSExecutor{},
-		elevated:     system.IsElevated,
+		backup: func() (appsettings.Roots, appsettings.Runner) {
+			return appsettings.DefaultRoots(), appsettings.OSRunner{}
+		},
+		snapshot: system.Snapshot,
+		exec:     install.OSExecutor{},
+		elevated: system.IsElevated,
 		lockPath: func() (string, error) {
 			dir, err := sched.DefaultDir() // the same lock as `updates`: two winget runs must not overlap
 			return filepath.Join(dir, "run.lock"), err
@@ -256,6 +262,8 @@ func run(ctx context.Context, args []string, out, errw io.Writer, d deps) int {
 		return c.checkCmd(pargs)
 	case "recipes":
 		return c.recipesCmd(pargs)
+	case "backup":
+		return c.backupCmd(pargs)
 	}
 	return exitcode.Usage
 }
