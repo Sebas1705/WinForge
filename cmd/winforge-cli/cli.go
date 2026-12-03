@@ -38,6 +38,8 @@ type deps struct {
 	// read from and where this PC's approvals are kept.
 	profileStore func() (*profile.Store, error)
 	recipes      func() (localrecipes.Sources, error)
+	// settings reports damaged or unavailable settings of the person (see settingsProblems).
+	settings func(*catalog.Catalog) []string
 }
 
 // configuredProfileStore is the profiles folder the person chose in the app (for example one inside
@@ -68,6 +70,7 @@ func realDeps() deps {
 		},
 		profileStore: configuredProfileStore,
 		recipes:      localrecipes.DefaultSources,
+		settings:     realSettingsProblems,
 		snapshot:     system.Snapshot,
 		exec:         install.OSExecutor{},
 		elevated:     system.IsElevated,
@@ -232,6 +235,11 @@ func run(ctx context.Context, args []string, out, errw io.Writer, d deps) int {
 		return c.fail(exitcode.Data, "no-catalog", "could not read the catalog: "+err.Error())
 	}
 	c.cat = cat
+	if d.settings != nil {
+		for _, p := range d.settings(cat) {
+			c.warnf("warning: %s\n", p)
+		}
+	}
 	pargs := rest[1:]
 	switch cmd {
 	case "profiles":
