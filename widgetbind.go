@@ -84,6 +84,15 @@ func (a *App) WidgetsState() (WidgetsState, error) {
 func (a *App) WidgetsSave(cfg widgets.Config) error {
 	widgetsMu.Lock()
 	defer widgetsMu.Unlock()
+	// The page may show where a card was before it was dragged. A file or a profile that is
+	// applied says where the cards go, so this is only for the page.
+	if dir, err := a.widgetsDir(); err == nil {
+		if r, err := widgets.FindRainmeter(); err == nil {
+			if previous, err := widgets.Load(dir); err == nil {
+				r.KeepDragged(previous, &cfg)
+			}
+		}
+	}
 	return a.applyWidgets(cfg)
 }
 
@@ -96,11 +105,6 @@ func (a *App) applyWidgets(cfg widgets.Config) error {
 	r, findErr := widgets.FindRainmeter()
 	if findErr != nil && cfg.AnyOn() {
 		return findErr
-	}
-	if findErr == nil {
-		if previous, err := widgets.Load(dir); err == nil {
-			r.KeepDragged(previous, &cfg)
-		}
 	}
 	if err := widgets.Save(dir, cfg); err != nil {
 		return err
