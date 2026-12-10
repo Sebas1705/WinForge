@@ -1,0 +1,75 @@
+import {render, screen, waitFor} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {setLang} from "../lib/i18n";
+import type {WidgetCard, WidgetsState} from "../lib/widgets";
+import {Widgets} from "../views/Widgets";
+import {api, resetApi} from "./apiMock";
+
+vi.mock("../api", async () => (await import("./apiMock")).moduleMock);
+
+const card: WidgetCard = {on: false, x: 0, y: 0, placed: false, scale: 1, accent: "#f472b6", title: "", rows: 4,
+    folders: [], drives: [], onlyChanged: false, warnAt: 85, criticalAt: 95};
+const state = (part: Partial<WidgetsState> = {}): WidgetsState => ({
+    config: {version: 1, language: "en", cards: {disks: card, projects: {...card, folders: ["D:\\code"]}}},
+    installed: true, drives: ["C:", "D:"], otherSkins: [], ...part,
+});
+
+beforeEach(() => {
+    resetApi();
+    setLang("en");
+    api.WidgetsState.mockResolvedValue(state());
+    api.WidgetsSave.mockResolvedValue(undefined);
+    api.PickFolder.mockResolvedValue("D:\\more");
+});
+
+describe("widgets page", () => {
+    it("saves what the person chose", async () => {
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        await user.click(await screen.findByRole("checkbox", {name: "Show Storage"}));
+        await user.click(screen.getByRole("checkbox", {name: "D:"}));
+        await user.click(screen.getByRole("button", {name: "Add a folder with projects"}));
+        await user.click(screen.getByRole("button", {name: "Save and apply"}));
+        await waitFor(() => expect(api.WidgetsSave).toHaveBeenCalled());
+        const saved = api.WidgetsSave.mock.calls[0][0];
+        expect(saved.cards.disks).toMatchObject({on: true, drives: ["C:"]});
+        expect(saved.cards.projects.folders).toEqual(["D:\\code", "D:\\more"]);
+    });
+
+    it("previews an import before replacing anything", async () => {
+        api.WidgetsPreviewImport.mockResolvedValue({file: "w.json", cards: ["disks"], missing: ["Q:"]});
+        api.WidgetsImport.mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        await user.click(await screen.findByRole("button", {name: "Import…"}));
+        expect(await screen.findByText("Not on this PC: Q:")).toBeInTheDocument();
+        expect(api.WidgetsImport).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("button", {name: "Replace my settings"}));
+        await waitFor(() => expect(api.WidgetsImport).toHaveBeenCalled());
+    });
+
+    it("offers Rainmeter, names other skins and shows errors", async () => {
+        api.WidgetsState.mockResolvedValue(state({installed: false, otherSkins: ["illustro\\Clock"]}));
+        api.WidgetsSave.mockRejectedValue("Rainmeter is not installed");
+        const install = vi.fn();
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={install}/>);
+        await user.click(await screen.findByRole("button", {name: "Install Rainmeter"}));
+        expect(install).toHaveBeenCalled();
+        expect(screen.getByRole("note")).toHaveTextContent("illustro\\Clock");
+        await user.click(screen.getByRole("button", {name: "Save and apply"}));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Rainmeter is not installed");
+    });
+
+    it.each([["en", "Save and apply", "Colour"], ["es", "Guardar y aplicar", "Color"]] as const)(
+        "labels every control in %s", async (lang, save, colour) => {
+            setLang(lang);
+            const {container} = render(<Widgets onInstallRainmeter={() => {}}/>);
+            await screen.findByRole("button", {name: save});
+            expect(screen.getAllByLabelText(colour)).toHaveLength(2);
+            for (const control of container.querySelectorAll<HTMLInputElement>("input, select")) {
+                expect(control.labels?.length, control.outerHTML).toBeGreaterThan(0);
+            }
+        });
+});

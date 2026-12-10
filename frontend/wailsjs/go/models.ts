@@ -2,6 +2,7 @@ export namespace appconfig {
 	
 	export class HubSettings {
 	    enabled: boolean;
+	    widgets: boolean;
 	    hotkey: string;
 	    language: string;
 	    theme: string;
@@ -14,6 +15,7 @@ export namespace appconfig {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.enabled = source["enabled"];
+	        this.widgets = source["widgets"];
 	        this.hotkey = source["hotkey"];
 	        this.language = source["language"];
 	        this.theme = source["theme"];
@@ -2928,6 +2930,58 @@ export namespace main {
 	        this.ignoreUntil = source["ignoreUntil"];
 	    }
 	}
+	export class WidgetsImport {
+	    file: string;
+	    cards: string[];
+	    missing: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WidgetsImport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.cards = source["cards"];
+	        this.missing = source["missing"];
+	    }
+	}
+	export class WidgetsState {
+	    config: widgets.Config;
+	    installed: boolean;
+	    drives: string[];
+	    otherSkins: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WidgetsState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.config = this.convertValues(source["config"], widgets.Config);
+	        this.installed = source["installed"];
+	        this.drives = source["drives"];
+	        this.otherSkins = source["otherSkins"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
@@ -3901,6 +3955,81 @@ export namespace uninstall {
 	        this.place = source["place"];
 	        this.path = source["path"];
 	    }
+	}
+
+}
+
+export namespace widgets {
+	
+	export class Card {
+	    on: boolean;
+	    x: number;
+	    y: number;
+	    placed: boolean;
+	    scale: number;
+	    accent: string;
+	    title: string;
+	    rows: number;
+	    folders: string[];
+	    drives: string[];
+	    onlyChanged: boolean;
+	    warnAt: number;
+	    criticalAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Card(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.on = source["on"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.placed = source["placed"];
+	        this.scale = source["scale"];
+	        this.accent = source["accent"];
+	        this.title = source["title"];
+	        this.rows = source["rows"];
+	        this.folders = source["folders"];
+	        this.drives = source["drives"];
+	        this.onlyChanged = source["onlyChanged"];
+	        this.warnAt = source["warnAt"];
+	        this.criticalAt = source["criticalAt"];
+	    }
+	}
+	export class Config {
+	    version: number;
+	    language: string;
+	    cards: Record<string, Card>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Config(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.language = source["language"];
+	        this.cards = this.convertValues(source["cards"], Card, true);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

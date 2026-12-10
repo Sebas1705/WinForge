@@ -1,0 +1,195 @@
+import {useEffect, useState} from "react";
+import {api} from "../api";
+import {resolveLang, t} from "../lib/i18n";
+import * as prefs from "../lib/settings";
+import {cardIds, type CardId, type WidgetCard, type WidgetsImport, type WidgetsState} from "../lib/widgets";
+import "../hub.css";
+
+const scales = [0.8, 1, 1.2, 1.5, 2];
+
+export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) {
+    const [state, setState] = useState<WidgetsState | null>(null);
+    const [draft, setDraft] = useState<Record<string, WidgetCard>>({});
+    const [preview, setPreview] = useState<WidgetsImport | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState("");
+    const [error, setError] = useState("");
+
+    async function reload() {
+        const next = await api.WidgetsState();
+        setState(next);
+        setDraft(next.config.cards);
+    }
+
+    async function run(action: () => Promise<string | void>) {
+        setBusy(true);
+        setError("");
+        setMessage("");
+        try {
+            const done = await action();
+            if (done) setMessage(done);
+        } catch (e) {
+            setError(String(e instanceof Error ? e.message : e));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    useEffect(() => { void run(reload); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const change = (id: CardId, part: Partial<WidgetCard>) =>
+        setDraft((cards) => ({...cards, [id]: {...cards[id], ...part}}));
+
+    const save = () => run(async () => {
+        if (!state) return;
+        const language = resolveLang(prefs.load().language, navigator.language);
+        await api.WidgetsSave({...state.config, language, cards: draft});
+        await reload();
+        return t("widgets.saved");
+    });
+
+    return (
+        <section className="pad hub-setup widgets" aria-labelledby="widgets-title">
+            <h2 id="widgets-title">{t("widgets.title")}</h2>
+            <p className="muted">{t("widgets.intro")}</p>
+            {state && !state.installed && <div className="hub-setup-actions">
+                <p>{t("widgets.noRainmeter")}</p>
+                <button type="button" onClick={onInstallRainmeter}>{t("widgets.install")}</button>
+                <button type="button" onClick={() => void run(reload)}>{t("widgets.recheck")}</button>
+            </div>}
+            {state && state.otherSkins.length > 0 &&
+                <p role="note">{t("widgets.otherSkins", {skins: state.otherSkins.join(", ")})}</p>}
+            {error && <p role="alert">{error}</p>}
+            <p role="status">{busy ? t("hub.working") : message}</p>
+
+            {state && cardIds.map((id) => {
+                const card = draft[id];
+                if (!card) return null;
+                const name = t(`widgets.${id}`);
+                return (
+                    <fieldset key={id} disabled={busy} className="widgets-card">
+                        <legend>{name}</legend>
+                        <div className="hub-setup-actions">
+                            <label className="hub-setup-actions">
+                                <input type="checkbox" checked={card.on} onChange={(e) => change(id, {on: e.target.checked})}/>
+                                {t("widgets.show", {card: name})}
+                            </label>
+                            <label>{t("widgets.scale")}{" "}
+                                <select value={card.scale} onChange={(e) => change(id, {scale: Number(e.target.value)})}>
+                                    {[...new Set([...scales, card.scale])].sort().map((s) =>
+                                        <option key={s} value={s}>{Math.round(s * 100)}%</option>)}
+                                </select>
+                            </label>
+                            <label>{t("widgets.rows")}{" "}
+                                <select value={card.rows} onChange={(e) => change(id, {rows: Number(e.target.value)})}>
+                                    {Array.from({length: 12}, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                                </select>
+                            </label>
+                            <label>{t("widgets.colour")}{" "}
+                                <input type="color" value={card.accent} onChange={(e) => change(id, {accent: e.target.value})}/>
+                            </label>
+                            <label>{t("widgets.cardTitle")}{" "}
+                                <input type="text" maxLength={30} value={card.title} placeholder={name}
+                                       onChange={(e) => change(id, {title: e.target.value})}/>
+                            </label>
+                        </div>
+                        <div className="hub-setup-actions">
+                            <label>{t("widgets.x")}{" "}
+                                <input type="number" value={card.x}
+                                       onChange={(e) => change(id, {x: Math.round(Number(e.target.value)), placed: true})}/>
+                            </label>
+                            <label>{t("widgets.y")}{" "}
+                                <input type="number" value={card.y}
+                                       onChange={(e) => change(id, {y: Math.round(Number(e.target.value)), placed: true})}/>
+                            </label>
+                        </div>
+                        {id === "disks" && <>
+                            <fieldset>
+                                <legend>{t("widgets.drives")}</legend>
+                                <div className="hub-setup-actions">
+                                    {[...new Set([...state.drives, ...card.drives])].map((drive) => (
+                                        <label key={drive} className="hub-setup-actions">
+                                            <input type="checkbox" checked={card.drives.length === 0 || card.drives.includes(drive)}
+                                                   onChange={(e) => {
+                                                       const chosen = card.drives.length ? card.drives : state.drives;
+                                                       const next = e.target.checked
+                                                           ? [...chosen, drive] : chosen.filter((d) => d !== drive);
+                                                       if (next.length) change(id, {drives: next});
+                                                   }}/>
+                                            {drive}
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                            <div className="hub-setup-actions">
+                                <label>{t("widgets.warnAt")}{" "}
+                                    <input type="number" min={1} max={100} value={card.warnAt}
+                                           onChange={(e) => change(id, {warnAt: Math.round(Number(e.target.value))})}/>
+                                </label>
+                                <label>{t("widgets.criticalAt")}{" "}
+                                    <input type="number" min={1} max={100} value={card.criticalAt}
+                                           onChange={(e) => change(id, {criticalAt: Math.round(Number(e.target.value))})}/>
+                                </label>
+                            </div>
+                        </>}
+                        {id === "projects" && <>
+                            <ul>
+                                {card.folders.map((folder) => <li key={folder} className="hub-setup-actions">
+                                    <span>{folder}</span>
+                                    <button type="button" aria-label={t("widgets.removeFolder", {folder})}
+                                            onClick={() => change(id, {folders: card.folders.filter((f) => f !== folder)})}>
+                                        {t("widgets.remove")}
+                                    </button>
+                                </li>)}
+                            </ul>
+                            <div className="hub-setup-actions">
+                                <button type="button" onClick={() => void run(async () => {
+                                    const folder = await api.PickFolder();
+                                    if (folder && !card.folders.includes(folder)) change(id, {folders: [...card.folders, folder]});
+                                })}>{t("widgets.addFolder")}</button>
+                                <label className="hub-setup-actions">
+                                    <input type="checkbox" checked={card.onlyChanged}
+                                           onChange={(e) => change(id, {onlyChanged: e.target.checked})}/>
+                                    {t("widgets.onlyChanged")}
+                                </label>
+                            </div>
+                        </>}
+                    </fieldset>
+                );
+            })}
+
+            {state && <div className="hub-setup-actions">
+                <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{t("widgets.save")}</button>
+                <button type="button" disabled={busy || !state.installed} onClick={() => void run(async () => {
+                    await api.WidgetsKeepPositions();
+                    await reload();
+                    return t("widgets.kept");
+                })}>{t("widgets.keepPositions")}</button>
+                <button type="button" disabled={busy} onClick={() => void run(async () => {
+                    if (await api.WidgetsExport()) return t("widgets.exported");
+                })}>{t("widgets.export")}</button>
+                <button type="button" disabled={busy} onClick={() => void run(async () => {
+                    const next = await api.WidgetsPreviewImport();
+                    setPreview(next.file ? next : null);
+                })}>{t("widgets.import")}</button>
+            </div>}
+            <p className="muted">{t("widgets.note")}</p>
+
+            {preview && <fieldset disabled={busy} className="widgets-card">
+                <legend>{t("widgets.importTitle")}</legend>
+                <p>{preview.file}</p>
+                <p>{t("widgets.importCards", {cards: preview.cards.map((c) => t(`widgets.${c as CardId}`)).join(", ") || "—"})}</p>
+                {preview.missing.length > 0 && <p>{t("widgets.importMissing", {items: preview.missing.join(", ")})}</p>}
+                <div className="hub-setup-actions">
+                    <button type="button" className="primary" onClick={() => void run(async () => {
+                        await api.WidgetsImport();
+                        setPreview(null);
+                        await reload();
+                        return t("widgets.imported");
+                    })}>{t("widgets.importApply")}</button>
+                    <button type="button" onClick={() => setPreview(null)}>{t("common.cancel")}</button>
+                </div>
+            </fieldset>}
+        </section>
+    );
+}

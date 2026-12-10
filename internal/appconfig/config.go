@@ -19,7 +19,8 @@ type Config struct {
 
 // HubSettings keeps launcher preferences shared by the main and launcher windows.
 type HubSettings struct {
-	Enabled  bool   `json:"enabled"`
+	Enabled  bool   `json:"enabled"` // the launcher
+	Widgets  bool   `json:"widgets"` // some desktop card is on
 	Hotkey   string `json:"hotkey"`
 	Language string `json:"language"`
 	Theme    string `json:"theme"`
@@ -120,6 +121,9 @@ func (s *Store) UpdateHub(update func(*HubSettings)) error {
 		}
 		if next.Enabled != c.Hub.Enabled {
 			hubFields["enabled"], _ = json.Marshal(next.Enabled)
+		}
+		if next.Widgets != c.Hub.Widgets {
+			hubFields["widgets"], _ = json.Marshal(next.Widgets)
 		}
 		for key, value := range map[string][2]string{
 			"hotkey":   {c.Hub.Hotkey, next.Hotkey},

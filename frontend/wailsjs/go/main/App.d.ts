@@ -19,6 +19,7 @@ import {services} from '../models';
 import {startup} from '../models';
 import {storage} from '../models';
 import {tasks} from '../models';
+import {widgets} from '../models';
 
 export function AcceptProfileState(arg1:string):Promise<void>;
 
@@ -297,3 +298,15 @@ export function UninstallVerify(arg1:Array<string>):Promise<main.UninstallVerifi
 export function Upgrades():Promise<Array<main.UpgradeInfo>>;
 
 export function WSLInfo():Promise<winfeatures.WSLInfo>;
+
+export function WidgetsExport():Promise<boolean>;
+
+export function WidgetsImport():Promise<void>;
+
+export function WidgetsKeepPositions():Promise<void>;
+
+export function WidgetsPreviewImport():Promise<main.WidgetsImport>;
+
+export function WidgetsSave(arg1:widgets.Config):Promise<void>;
+
+export function WidgetsState():Promise<main.WidgetsState>;

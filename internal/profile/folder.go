@@ -81,31 +81,37 @@ func (s *Store) CopyTo(dst string) (copied, skipped int, err error) {
 		copied++
 	}
 
-	src := filepath.Join(s.Dir, "hub", "apps.json")
-	if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
-		return copied, skipped, nil
-	} else if err != nil {
-		return copied, skipped, err
-	}
-	target := filepath.Join(dst, "hub", "apps.json")
-	if _, err := os.Lstat(target); err == nil {
-		return copied, skipped + 1, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return copied, skipped, err
-	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return copied, skipped, err
-	}
-	err = copyFile(src, target, publishNewFile)
-	if errors.Is(err, os.ErrExist) {
-		if _, statErr := os.Lstat(target); statErr == nil {
-			return copied, skipped + 1, nil
+	// The launcher's entries and the desktop cards' settings travel with the profiles.
+	for _, name := range []string{filepath.Join("hub", "apps.json"), "widgets.json"} {
+		src := filepath.Join(s.Dir, name)
+		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return copied, skipped, err
 		}
+		target := filepath.Join(dst, name)
+		if _, err := os.Lstat(target); err == nil {
+			skipped++
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return copied, skipped, err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return copied, skipped, err
+		}
+		err := copyFile(src, target, publishNewFile)
+		if errors.Is(err, os.ErrExist) {
+			if _, statErr := os.Lstat(target); statErr == nil {
+				skipped++
+				continue
+			}
+		}
+		if err != nil {
+			return copied, skipped, err
+		}
+		copied++
 	}
-	if err != nil {
-		return copied, skipped, err
-	}
-	return copied + 1, skipped, nil
+	return copied, skipped, nil
 }
 
 func copyFile(src, dst string, publish func(string, string) error) error {

@@ -95,3 +95,7 @@
 @media (min-width: 1000px) {
     .hub-setup-entry { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 }
+.widgets-card { max-width: 68ch; margin-block: 0 16px; }
+.widgets-card > .hub-setup-actions { margin-bottom: 10px; }
+.widgets input[type=number] { width: 7ch; }
+.widgets input[type=color] { width: 44px; min-height: 32px; padding: 2px; }

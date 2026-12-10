@@ -28,6 +28,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/storage"
 	"github.com/Sebas1705/WinForge/internal/system"
 	"github.com/Sebas1705/WinForge/internal/updates"
+	"github.com/Sebas1705/WinForge/internal/widgets"
 	"github.com/Sebas1705/WinForge/internal/winfeatures"
 )
 
@@ -102,6 +103,7 @@ type App struct {
 	hubRefresh        sync.Mutex
 	hub               *hub.Service
 	hubMode           bool
+	widgetsPending    *widgets.Config
 	hubProblem        string
 	launcherRequested bool
 }
