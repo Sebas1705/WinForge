@@ -50,6 +50,16 @@ describe("widgets page", () => {
         expect(saved.cards.projects.folders).toEqual(["D:\\code", "D:\\more"]);
     });
 
+    it("keeps what is being edited when it takes the positions", async () => {
+        api.WidgetsKeepPositions.mockResolvedValue(undefined);
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        await user.click(await screen.findByRole("checkbox", {name: "Show Storage"}));
+        await user.click(screen.getByRole("button", {name: "Keep current positions"}));
+        await waitFor(() => expect(api.WidgetsState).toHaveBeenCalledTimes(2));
+        expect(screen.getByRole("checkbox", {name: "Show Storage"})).toBeChecked();
+    });
+
     it("lets a negative position be typed", async () => {
         const user = userEvent.setup();
         render(<Widgets onInstallRainmeter={() => {}}/>);

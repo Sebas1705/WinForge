@@ -17,7 +17,7 @@ func TestImportSkipsWhatThisPCDoesNotHave(t *testing.T) {
 		"projects": {Folders: []string{here, gone, `\\evil\share`, "relative"}},
 		"disks":    {Drives: []string{"c:", "Q:"}},
 	}}
-	got, missing := dropMissing(cfg.Normalized(), []string{"C:"}, os.Stat)
+	got, missing := dropMissing(cfg.Normalized(), []string{filepath.VolumeName(here)}, os.Stat)
 	if !slices.Equal(got.Cards["projects"].Folders, []string{here}) {
 		t.Fatalf("folders: %v", got.Cards["projects"].Folders)
 	}

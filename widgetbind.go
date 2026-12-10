@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -276,8 +277,10 @@ func dropMissing(cfg widgets.Config, drives []string, stat func(string) (fs.File
 		card := cfg.Cards[id]
 		kept := []string{}
 		for _, folder := range card.Folders {
-			network := strings.HasPrefix(folder, `\\`) || strings.HasPrefix(folder, "//")
-			if !network && filepath.IsAbs(folder) {
+			// Only this PC's own drives are looked at: asking about a share, mapped or not, would
+			// reach another machine before the person has said yes.
+			local := slices.ContainsFunc(drives, func(d string) bool { return strings.EqualFold(d, filepath.VolumeName(folder)) })
+			if local && filepath.IsAbs(folder) {
 				if info, err := stat(folder); err == nil && info.IsDir() {
 					kept = append(kept, folder)
 					continue
@@ -312,7 +315,8 @@ func (a *App) WidgetsImport() error {
 		return err
 	}
 	previous, err := os.ReadFile(filepath.Join(dir, "widgets.json"))
-	if err == nil {
+	had := err == nil
+	if had {
 		if err := os.WriteFile(filepath.Join(dir, "widgets.previous.json"), previous, 0o600); err != nil {
 			return err
 		}
@@ -321,6 +325,10 @@ func (a *App) WidgetsImport() error {
 	}
 	cfg := *a.widgetsPending
 	if err := a.applyWidgets(cfg); err != nil {
+		// Put the old settings back, so that trying again does not copy the new ones over the copy.
+		if had {
+			err = errors.Join(err, os.WriteFile(filepath.Join(dir, "widgets.json"), previous, 0o600))
+		}
 		return err
 	}
 	a.widgetsPending = nil

@@ -126,7 +126,11 @@ func monitorSkin(card Card, view View) []byte {
 		gauges = append(gauges, gauge{"Ram", "RAM", "", se.RAMLoad, "%", se.RAMLoad, se.RAMUsed, "192,132,252,255"})
 	}
 	network := !slices.Contains(card.Hidden, "network")
-	height := 42 + section*float64(len(gauges))
+	top := 40.0
+	if view.Error != "" {
+		gauges, top = nil, 96 // the gauges give way to the problem; the network does not need them
+	}
+	height := top + 2 + section*float64(len(gauges))
 	if network {
 		height += 60
 	}
@@ -145,9 +149,8 @@ func monitorSkin(card Card, view View) []byte {
 	c.text("Title", 16, 14, 9, 198, rgbSub, strings.ToUpper(Sanitize(title, 30))+"  ·  LIVE", "StringStyle=Bold")
 	if view.Error != "" {
 		c.errorText(16, 40, 198, Sanitize(view.Error, 60))
-		return utf16File(c.b.String())
 	}
-	y := 40.0
+	y := top
 	for _, g := range gauges {
 		c.text(g.key+"Name", 16, y, 12, 0, rgbText, g.label, "StringStyle=Bold")
 		if measure("m"+g.key+"Value", g.value) {

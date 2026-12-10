@@ -163,3 +163,32 @@ func TestAnEmptyReviewListSaysSo(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestGitStatusRunsNoneOfTheRepositorysFilters(t *testing.T) {
+	var status []string
+	s := fakeSources(func(_ string, args []string) (string, error) {
+		if args[0] == "config" {
+			return "filter.evil.clean\nfilter.a.b.process\n", nil
+		}
+		status = args
+		return "", nil
+	})
+	if _, err := s.status(context.Background(), "repo"); err != nil {
+		t.Fatal(err)
+	}
+	line := strings.Join(status, " ")
+	for _, want := range []string{"-c filter.evil.clean= ", "-c filter.a.b.process= ", "-c filter.evil.required=false", "status --porcelain --ignore-submodules=dirty"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("missing %q in %q", want, line)
+		}
+	}
+}
+
+func TestMonitorKeepsTheNetworkWhenSensorsAreOff(t *testing.T) {
+	s := remoteSources(nil)
+	v := s.Collect(context.Background(), "monitor", card("monitor"), "en")
+	skin := decode(t, Skin(card("monitor"), v))
+	if !strings.Contains(skin, "[Error]") || !strings.Contains(skin, "MeasureName=mNetIn") || strings.Contains(skin, "[CpuName]") {
+		t.Fatal(skin)
+	}
+}

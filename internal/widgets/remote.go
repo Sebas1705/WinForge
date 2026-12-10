@@ -69,7 +69,7 @@ type pullRequest struct {
 }
 
 func (s Sources) pullRequests(ctx context.Context, card Card, lang, who, fields string) ([]pullRequest, error) {
-	out, err := s.tool(ctx, lang, "gh", "search", "prs", who, "@me", "--state", "open", "--limit", "30", "--json", fields)
+	out, err := s.tool(ctx, lang, "gh", "search", "prs", who, "@me", "--state", "open", "--limit", "100", "--json", fields)
 	if err != nil {
 		return nil, err
 	}

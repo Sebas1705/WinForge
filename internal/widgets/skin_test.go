@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,5 +124,41 @@ func TestDockerDesktopIsTheOnlyProgramACardStarts(t *testing.T) {
 	}
 	if openTarget(dockerDesktop()) != dockerDesktop() || openTarget(other) != "" {
 		t.Fatal(openTarget(dockerDesktop()), openTarget(other))
+	}
+}
+
+func TestAHiddenOllamaLeavesNoEmptySection(t *testing.T) {
+	card := Config{}.Normalized().Cards["ai"]
+	card.HideOllama = true
+	skin := decodeText(Skin(card, View{ID: "ai", Lang: "en"}))
+	if strings.Contains(skin, "[Heading]") || strings.Contains(skin, "[Name1]") || !strings.Contains(skin, "[MHeading]") || !strings.Contains(skin, "\r\nRows=0\r\n") {
+		t.Fatal(skin)
+	}
+}
+
+func TestACollectionDoesNotUndoAChangeMadeMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	r := Rainmeter{Skins: t.TempDir()}
+	cfg := Config{Cards: map[string]Card{"disks": {On: true}}}.Normalized()
+	if err := Save(dir, cfg); err != nil {
+		t.Fatal(err)
+	}
+	s := fakeSources(nil)
+	read := s.Volumes
+	s.Volumes = func() ([]Volume, error) {
+		changed := cfg.Normalized()
+		card := changed.Cards["disks"]
+		card.Title = "Changed"
+		changed.Cards["disks"] = card
+		if err := Save(dir, changed); err != nil {
+			t.Fatal(err)
+		}
+		return read()
+	}
+	if err := Collect(context.Background(), dir, r, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(r.dir("disks"), "data.inc")); err == nil {
+		t.Fatal("wrote a reading of the old settings")
 	}
 }

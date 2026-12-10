@@ -108,6 +108,10 @@ func Skin(card Card, view View) []byte {
 	if view.ID == "disks" {
 		rows = min(max(len(view.Items), 1), card.Rows)
 	}
+	claudeOnly := view.ID == "ai" && card.HideOllama && !card.HideClaude
+	if view.ID == "ai" && card.HideOllama {
+		rows = 0
+	}
 
 	// Where everything goes, worked out first because the panel needs the height.
 	top := 72.3
@@ -132,7 +136,11 @@ func Skin(card Card, view View) []byte {
 		second(13.8, layout{"small", 22.5, 34}, 4)
 	case "ai":
 		if !card.HideClaude {
-			second(13.8, layout{"pair", 25.4, 24}, 2)
+			gap := 13.8
+			if claudeOnly {
+				gap = 43 - end // it takes the place of the section that is not there
+			}
+			second(gap, layout{"pair", 25.4, 24}, 2)
 			note = moreTop + more.height*2 + 2
 			height = note + 25.4
 		}
@@ -179,7 +187,9 @@ func Skin(card Card, view View) []byte {
 		c.text(prefix+"Heading", 11, y, 13.7, width, rgbText, text, "StringStyle=Bold")
 		c.text(prefix+"HeadRight", 209.8, y+2.9, 10.8, 0, "#"+prefix+"HeadCol#", "#"+prefix+"Head#", "StringAlign=Right", "StringStyle=Bold")
 	}
-	headingAt("", translated(headings, view.ID, view.Lang), 43)
+	if !claudeOnly {
+		headingAt("", translated(headings, view.ID, view.Lang), 43)
+	}
 	if summary {
 		c.text("Summary", 11, 72.5, 9.8, 198.7, rgb(card.Accent), "#Summary#")
 	}

@@ -214,7 +214,13 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                 <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{t("widgets.save")}</button>
                 <button type="button" disabled={busy || !state.installed} onClick={() => void run(async () => {
                     await api.WidgetsKeepPositions();
-                    await reload();
+                    // Only the positions are taken: the rest of what is being edited stays.
+                    const next = await api.WidgetsState();
+                    setState(next);
+                    setDraft((cards) => Object.fromEntries(Object.entries(cards).map(([id, card]) => {
+                        const kept = next.config.cards[id];
+                        return [id, kept ? {...card, x: kept.x, y: kept.y, placed: kept.placed} : card];
+                    })));
                     return t("widgets.kept");
                 })}>{t("widgets.keepPositions")}</button>
                 <button type="button" disabled={busy} onClick={() => void run(async () => {

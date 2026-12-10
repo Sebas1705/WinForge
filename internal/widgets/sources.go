@@ -171,6 +171,25 @@ func activity(repo string) time.Time {
 	return time.Time{}
 }
 
+// status is "git status" without the programs a repository's own configuration can ask it to run:
+// its content filters are blanked, and nothing is run inside submodules.
+func (s Sources) status(ctx context.Context, repo string) (string, error) {
+	// Fails when there is no such setting, which is the usual case.
+	own, err := s.Git(ctx, repo, "config", "--local", "--includes", "--name-only", "--get-regexp", `^filter\..*\.(clean|process)$`)
+	if errors.Is(err, ErrNoGit) {
+		return "", err
+	}
+	var args []string
+	for _, key := range strings.Split(own, "\n") {
+		key = strings.TrimSpace(key)
+		if name, ok := strings.CutPrefix(key, "filter."); ok {
+			name = name[:strings.LastIndex(name, ".")]
+			args = append(args, "-c", "filter."+name+".clean=", "-c", "filter."+name+".process=", "-c", "filter."+name+".required=false")
+		}
+	}
+	return s.Git(ctx, repo, append(args, "status", "--porcelain", "--ignore-submodules=dirty")...)
+}
+
 func (s Sources) projects(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
 	if len(card.Folders) == 0 {
@@ -194,7 +213,7 @@ func (s Sources) projects(ctx context.Context, card Card, lang string) (View, er
 	together(len(repos), func(i int) {
 		slots <- struct{}{}
 		defer func() { <-slots }()
-		statuses[i], failures[i] = s.Git(ctx, repos[i], "status", "--porcelain")
+		statuses[i], failures[i] = s.status(ctx, repos[i])
 	})
 
 	changed := 0
