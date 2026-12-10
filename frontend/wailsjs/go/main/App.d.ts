@@ -135,6 +135,8 @@ export function HubSetEnabled(arg1:boolean):Promise<void>;
 
 export function HubSetHotkey(arg1:string):Promise<void>;
 
+export function HubSetLayout(arg1:appconfig.LayoutSettings):Promise<void>;
+
 export function HubSetPreferences(arg1:string,arg2:string):Promise<void>;
 
 export function HubSettings():Promise<appconfig.HubSettings>;

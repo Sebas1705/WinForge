@@ -1,5 +1,25 @@
 export namespace appconfig {
 	
+	export class LayoutSettings {
+	    window: string;
+	    icons: string;
+	    columns: number;
+	    hideNames: boolean;
+	    hideFooter: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new LayoutSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.window = source["window"];
+	        this.icons = source["icons"];
+	        this.columns = source["columns"];
+	        this.hideNames = source["hideNames"];
+	        this.hideFooter = source["hideFooter"];
+	    }
+	}
 	export class HubSettings {
 	    enabled: boolean;
 	    widgets: boolean;
@@ -7,6 +27,7 @@ export namespace appconfig {
 	    language: string;
 	    theme: string;
 	    problem: string;
+	    layout: LayoutSettings;
 	
 	    static createFrom(source: any = {}) {
 	        return new HubSettings(source);
@@ -20,7 +41,26 @@ export namespace appconfig {
 	        this.language = source["language"];
 	        this.theme = source["theme"];
 	        this.problem = source["problem"];
+	        this.layout = this.convertValues(source["layout"], LayoutSettings);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

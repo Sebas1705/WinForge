@@ -25,6 +25,8 @@ type HubSettings struct {
 	Language string `json:"language"`
 	Theme    string `json:"theme"`
 	Problem  string `json:"problem"`
+
+	Layout LayoutSettings `json:"layout"`
 }
 
 // Store keeps the config in one JSON file, written atomically.
@@ -139,6 +141,9 @@ func (s *Store) UpdateHub(update func(*HubSettings)) error {
 			} else {
 				hubFields[key], _ = json.Marshal(value[1])
 			}
+		}
+		if next.Layout != c.Hub.Layout {
+			hubFields["layout"], _ = json.Marshal(next.Layout)
 		}
 		fields["hub"], _ = json.Marshal(hubFields)
 		return true, nil

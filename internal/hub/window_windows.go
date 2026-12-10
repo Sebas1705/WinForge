@@ -17,6 +17,7 @@ var (
 	monitorFromRect    = user32.NewProc("MonitorFromRect")
 	getMonitorInfo     = user32.NewProc("GetMonitorInfoW")
 	getWindowRect      = user32.NewProc("GetWindowRect")
+	getDpiForMonitor   = windows.NewLazySystemDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	setWindowPos       = user32.NewProc("SetWindowPos")
 	getForegroundWin   = user32.NewProc("GetForegroundWindow")
 	setForegroundWin   = user32.NewProc("SetForegroundWindow")
@@ -69,8 +70,9 @@ func WatchFocus(ctx context.Context, title string, lost func()) {
 	}
 }
 
-// CenterWindow positions this process's window in the work area under the cursor.
-func CenterWindow(title string) {
+// PlaceWindow gives this process's window its configured size and centres it in the work area
+// under the cursor.
+func PlaceWindow(title, size string) {
 	window := ownWindow(title)
 	if window == 0 {
 		return
@@ -92,15 +94,21 @@ func CenterWindow(title string) {
 	if ok, _, _ := getMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info))); ok == 0 {
 		return
 	}
-	const noSizeZOrderOrActivate = 0x0001 | 0x0004 | 0x0010
+	// The size setting is in logical pixels: scale it for the monitor the window goes to.
+	const effectiveDPI, standardDPI = 0, 96
+	var dpiX, dpiY uint32
+	if hr, _, _ := getDpiForMonitor.Call(monitor, effectiveDPI, uintptr(unsafe.Pointer(&dpiX)), uintptr(unsafe.Pointer(&dpiY))); hr != 0 || dpiX == 0 {
+		dpiX = standardDPI
+	}
+	width, height := WindowSize(size)
+	width, height = FitSize(width*int(dpiX)/standardDPI, height*int(dpiX)/standardDPI,
+		int(info.work.right-info.work.left), int(info.work.bottom-info.work.top))
+
+	const noZOrderOrActivate = 0x0004 | 0x0010
 	for range 2 {
 		// Moving to another monitor can first resize the window via Wails' WM_DPICHANGED handler.
-		var bounds rect
-		if ok, _, _ := getWindowRect.Call(window, uintptr(unsafe.Pointer(&bounds))); ok == 0 {
-			return
-		}
-		x := (info.work.left + info.work.right - (bounds.right - bounds.left)) / 2
-		y := (info.work.top + info.work.bottom - (bounds.bottom - bounds.top)) / 2
-		setWindowPos.Call(window, 0, uintptr(x), uintptr(y), 0, 0, noSizeZOrderOrActivate)
+		x := int(info.work.left) + (int(info.work.right-info.work.left)-width)/2
+		y := int(info.work.top) + (int(info.work.bottom-info.work.top)-height)/2
+		setWindowPos.Call(window, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), noZOrderOrActivate)
 	}
 }

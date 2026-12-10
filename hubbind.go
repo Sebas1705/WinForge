@@ -101,7 +101,18 @@ func (a *App) HubSettings() appconfig.HubSettings {
 	if settings.Theme == "" {
 		settings.Theme = "system"
 	}
+	settings.Layout = settings.Layout.Normalized()
 	return settings
+}
+
+// HubSetLayout saves how the launcher window looks; it applies the next time the window opens.
+func (a *App) HubSetLayout(layout appconfig.LayoutSettings) error {
+	if a.config == nil {
+		return errStorageUnavailable
+	}
+	return a.config.UpdateHub(func(settings *appconfig.HubSettings) {
+		settings.Layout = layout.Normalized()
+	})
 }
 
 func (a *App) HubSetPreferences(language, theme string) error {

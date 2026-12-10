@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"slices"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -17,6 +18,7 @@ var (
 
 	shGetFileInfo      = iconShell32.NewProc("SHGetFileInfoW")
 	shParseDisplayName = iconShell32.NewProc("SHParseDisplayName")
+	shGetImageList     = iconShell32.NewProc("SHGetImageList")
 	destroyIcon        = iconUser32.NewProc("DestroyIcon")
 	drawIconEx         = iconUser32.NewProc("DrawIconEx")
 	createCompatibleDC = iconGDI32.NewProc("CreateCompatibleDC")
@@ -62,6 +64,7 @@ func shellIcon(path string, namespace bool) []byte {
 	}
 	const shgfiIcon = 0x100
 	const shgfiPIDL = 0x008
+	const shgfiSysIconIndex = 0x4000
 	var info shellFileInfo
 	var result uintptr
 	if namespace {
@@ -71,15 +74,34 @@ func shellIcon(path string, namespace bool) []byte {
 			return nil
 		}
 		defer windows.CoTaskMemFree(pidl)
-		result, _, _ = shGetFileInfo.Call(uintptr(pidl), 0, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info), shgfiIcon|shgfiPIDL)
+		result, _, _ = shGetFileInfo.Call(uintptr(pidl), 0, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info), shgfiIcon|shgfiSysIconIndex|shgfiPIDL)
 	} else {
-		result, _, _ = shGetFileInfo.Call(uintptr(unsafe.Pointer(file)), 0, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info), shgfiIcon)
+		result, _, _ = shGetFileInfo.Call(uintptr(unsafe.Pointer(file)), 0, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info), shgfiIcon|shgfiSysIconIndex)
 	}
 	if result == 0 || info.icon == 0 {
 		return nil
 	}
 	defer destroyIcon.Call(info.icon)
+	// The shell's large icon is 32 px; its extra-large list has the sharp 48 px one.
+	if large := extraLargeIcon(info.index); large != 0 {
+		defer destroyIcon.Call(large)
+		return encodeIcon(large)
+	}
 	return encodeIcon(info.icon)
+}
+
+// extraLargeIcon takes an icon from the system image list of 48 px icons.
+func extraLargeIcon(index int32) uintptr {
+	const shilExtraLarge, ildTransparent, getIconSlot = 2, 1, 10
+	iidImageList := windows.GUID{Data1: 0x46EB5926, Data2: 0x582E, Data3: 0x4017, Data4: [8]byte{0x9F, 0xDF, 0xE8, 0x99, 0x8D, 0xAA, 0x09, 0x50}}
+	var list *struct{ vtable *[getIconSlot + 1]uintptr }
+	if hr, _, _ := shGetImageList.Call(shilExtraLarge, uintptr(unsafe.Pointer(&iidImageList)), uintptr(unsafe.Pointer(&list))); hr != 0 || list == nil {
+		return 0
+	}
+	defer syscall.SyscallN(list.vtable[2], uintptr(unsafe.Pointer(list))) // Release
+	var icon uintptr
+	syscall.SyscallN(list.vtable[getIconSlot], uintptr(unsafe.Pointer(list)), uintptr(index), ildTransparent, uintptr(unsafe.Pointer(&icon)))
+	return icon
 }
 
 type bitmapInfoHeader struct {
@@ -92,7 +114,7 @@ type bitmapInfoHeader struct {
 }
 
 func encodeIcon(icon uintptr) []byte {
-	const size = 32
+	const size = 48
 	const drawNormal = 3
 	dc, _, _ := createCompatibleDC.Call(0)
 	if dc == 0 {

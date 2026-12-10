@@ -287,7 +287,7 @@ func (s *Service) Icon(id string) string {
 	}
 	var path string
 	if s.options.CacheDir != "" {
-		path = filepath.Join(s.options.CacheDir, "icons", cacheKey(id)+".png")
+		path = filepath.Join(s.options.CacheDir, "icons", cacheKey(id)+"-48.png") // the suffix is the icon size
 		if data, err := os.ReadFile(path); err == nil {
 			if _, err := png.DecodeConfig(bytes.NewReader(data)); err == nil {
 				return iconURL(data)
