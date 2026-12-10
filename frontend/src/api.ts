@@ -5,6 +5,7 @@ import {EventsOn} from "../wailsjs/runtime/runtime";
 import type {HealthResult} from "./lib/health";
 import type {EOLReport} from "./lib/eol";
 import type {BatteryInfo, HHView} from "./lib/hhist";
+import type {HubView} from "./lib/hub";
 import type {InstallEvent, Plan, Profile, State, UpgradeInfo} from "./lib/model";
 
 export interface ProfilesFolderInfo { path: string; default: string; custom: boolean; count: number; problem?: string }
@@ -164,6 +165,16 @@ export interface AssistantInfo {
 }
 
 export const api = Go as unknown as {
+    Mode(): Promise<"main" | "hub">;
+    HubView(): Promise<HubView>;
+    HubRefresh(): Promise<void>;
+    HubLaunch(id: string): Promise<void>;
+    HubIcon(id: string): Promise<string>;
+    HubHide(): Promise<void>;
+    HubOpenMain(): Promise<void>;
+    HubProblem(): Promise<string>;
+    HubImportAvailable(): Promise<boolean>;
+    HubImport(): Promise<void>;
     GetState(): Promise<State>;
     Plan(p: Profile): Promise<Plan>;
     Apply(p: Profile): Promise<void>;
@@ -293,6 +304,7 @@ export const api = Go as unknown as {
 };
 
 export const on = {
+    hubShow: (fn: () => void): (() => void) => EventsOn("hub:show", fn),
     gameProgress: (fn: (e: { id: string; done: number; total: number }) => void): (() => void) => EventsOn("game:progress", fn),
     scan: (fn: (e: { scan: "pc" | "health"; step: string }) => void): (() => void) => EventsOn("scan:step", fn),
     install: (fn: (e: InstallEvent) => void): (() => void) => EventsOn("install", fn),

@@ -9,6 +9,7 @@ import {makeState, planFor} from "./fixtures";
 
 type Handler<T> = (e: T) => void;
 const handlers = {
+    hubShow: new Set<() => void>(),
     scan: new Set<Handler<{ scan: "pc" | "health"; step: string }>>(),
     gameProgress: new Set<Handler<{ id: string; done: number; total: number }>>(),
     install: new Set<Handler<InstallEvent>>(),
@@ -20,6 +21,8 @@ const handlers = {
 
 /** Every call the app can make into Go, as a spy. Defaults describe a quiet, healthy PC. */
 export const api = {
+    Mode: vi.fn(), HubView: vi.fn(), HubRefresh: vi.fn(), HubLaunch: vi.fn(), HubIcon: vi.fn(), HubHide: vi.fn(),
+    HubOpenMain: vi.fn(), HubProblem: vi.fn(), HubImportAvailable: vi.fn(), HubImport: vi.fn(),
     GetState: vi.fn(), Plan: vi.fn(), Apply: vi.fn(), Cancel: vi.fn(), SaveProfile: vi.fn(), DeleteProfile: vi.fn(),
     ProfileFromPC: vi.fn(), ExportProfile: vi.fn(), ExportWinget: vi.fn(), ExportConfigure: vi.fn(), ProfileDrift: vi.fn(), AcceptProfileState: vi.fn(), PickProfileFile: vi.fn(), CompareFile: vi.fn(), CompareCode: vi.fn(), CompareFiles: vi.fn(), ExportScript: vi.fn(), ImportProfile: vi.fn(),
     RestartAsAdmin: vi.fn(), OpenURL: vi.fn(), CheckUpdate: vi.fn(), InstallUpdate: vi.fn(), Upgrades: vi.fn(), PlanUpgrades: vi.fn(),
@@ -47,6 +50,16 @@ export function resetApi(state: State = makeState()): void {
     resetAuto();
     resetDiag();
     resetAssistant();
+    api.Mode.mockResolvedValue("main");
+    api.HubView.mockResolvedValue({groups: [], uncatalogued: []});
+    api.HubRefresh.mockResolvedValue(undefined);
+    api.HubLaunch.mockResolvedValue(undefined);
+    api.HubIcon.mockResolvedValue("");
+    api.HubHide.mockResolvedValue(undefined);
+    api.HubOpenMain.mockResolvedValue(undefined);
+    api.HubProblem.mockResolvedValue("");
+    api.HubImportAvailable.mockResolvedValue(false);
+    api.HubImport.mockResolvedValue(undefined);
     api.GetState.mockImplementation(async () => structuredClone(state));
     api.Plan.mockImplementation(async (p: Profile) => planFor(p));
     api.Apply.mockResolvedValue(undefined);
@@ -140,6 +153,7 @@ export const moduleMock = {
     api,
     errText: (e: unknown) => (e instanceof Error ? e.message : String(e)),
     on: {
+        hubShow: (fn: () => void) => { handlers.hubShow.add(fn); return () => handlers.hubShow.delete(fn); },
         gameProgress: (fn: Handler<{ id: string; done: number; total: number }>) => { handlers.gameProgress.add(fn); return () => handlers.gameProgress.delete(fn); },
         scan: (fn: Handler<{ scan: "pc" | "health"; step: string }>) => { handlers.scan.add(fn); return () => handlers.scan.delete(fn); },
         install: (fn: Handler<InstallEvent>) => { handlers.install.add(fn); return () => handlers.install.delete(fn); },
@@ -152,6 +166,7 @@ export const moduleMock = {
 
 /** Events the Go side would emit while a plan runs. */
 export const emit = {
+    hubShow: () => act(() => { handlers.hubShow.forEach((h) => h()); }),
     gameProgress: (id: string, done: number, total: number) => act(() => { handlers.gameProgress.forEach((h) => h({id, done, total})); }),
     scan: (scan: "pc" | "health", step: string) => act(() => { handlers.scan.forEach((h) => h({scan, step})); }),
     install: (e: InstallEvent) => act(() => { handlers.install.forEach((h) => h(e)); }),
