@@ -144,7 +144,7 @@ func monitorSkin(card Card, view View) []byte {
 	}
 	c.text("Title", 16, 14, 9, 198, rgbSub, strings.ToUpper(Sanitize(title, 30))+"  ·  LIVE", "StringStyle=Bold")
 	if view.Error != "" {
-		c.text("Error", 16, 40, 9, 198, "248,113,113,255", Sanitize(view.Error, 60))
+		c.errorText(16, 40, 198, Sanitize(view.Error, 60))
 		return utf16File(c.b.String())
 	}
 	y := 40.0

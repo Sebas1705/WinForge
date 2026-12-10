@@ -58,6 +58,12 @@ func (c *canvas) font(face, name string, x, y, size, width float64, color, value
 	c.line("")
 }
 
+// errorText wraps, because the way out of a problem is usually at its end.
+func (c *canvas) errorText(x, y, width float64, value string) {
+	c.font("Segoe UI Variable Text", "Error", x, y, 9.8, 0, "248,113,113,255", value,
+		"W="+c.n(width), "H="+c.n(44), "ClipString=1")
+}
+
 func (c *canvas) panel(width, height float64) {
 	c.line("[Back]\nMeter=Shape\nShape=Rectangle 0,0,%s,%s,%s | Fill LinearGradient Grad | StrokeWidth 1 | Stroke Color 255,255,255,46",
 		c.n(width), c.n(height), c.n(17.6))
@@ -186,7 +192,7 @@ func Skin(card Card, view View) []byte {
 		c.rows("M", 2, moreRows, moreTop, more, card.Accent)
 	}
 	// Last, so a problem is readable over the empty rows.
-	c.text("Error", 11, top, 9.8, 198.7, "248,113,113,255", "#Error#")
+	c.errorText(11, top, 198.7, "#Error#")
 	return utf16File(c.b.String())
 }
 
