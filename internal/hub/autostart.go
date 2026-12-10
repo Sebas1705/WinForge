@@ -63,7 +63,8 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 		}
 		return s.restart(running)
 	}
-	if enabled && !cfg.Hub.Enabled && running {
+	stoppedForCards := enabled && !cfg.Hub.Enabled && running
+	if stoppedForCards {
 		// It runs only for the cards and holds no shortcut yet.
 		if err := s.Stop(); err != nil {
 			return err
@@ -86,7 +87,7 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 		return nil
 	}
 	if err := s.Autostart.Set(s.Exe); err != nil {
-		return err
+		return errors.Join(err, s.restartIf(stoppedForCards))
 	}
 	problem := cfg.Hub.Problem
 	if !running {
@@ -105,10 +106,10 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 			settings.Problem = problem
 		}
 	}); err != nil {
-		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled))
+		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled || cfg.Hub.Widgets), s.restartIf(stoppedForCards))
 	}
 	if err := s.restartIf(!running); err != nil {
-		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled), s.saveEnabled(cfg.Hub.Enabled, cfg.Hub.Problem))
+		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled || cfg.Hub.Widgets), s.saveEnabled(cfg.Hub.Enabled, cfg.Hub.Problem))
 	}
 	return nil
 }

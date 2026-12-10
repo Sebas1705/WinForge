@@ -37,6 +37,17 @@ describe("widgets page", () => {
         expect(saved.cards.projects.folders).toEqual(["D:\\code", "D:\\more"]);
     });
 
+    it("lets a negative position be typed", async () => {
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        const [x] = await screen.findAllByRole("spinbutton", {name: "Horizontal position"});
+        await user.clear(x);
+        await user.type(x, "-1200");
+        await user.click(screen.getByRole("button", {name: "Save and apply"}));
+        await waitFor(() => expect(api.WidgetsSave).toHaveBeenCalled());
+        expect(api.WidgetsSave.mock.calls[0][0].cards.disks).toMatchObject({x: -1200, placed: true});
+    });
+
     it("previews an import before replacing anything", async () => {
         api.WidgetsPreviewImport.mockResolvedValue({file: "w.json", cards: ["disks"], missing: ["Q:"]});
         api.WidgetsImport.mockResolvedValue(undefined);

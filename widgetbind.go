@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/Sebas1705/WinForge/internal/hub"
+	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/widgets"
 )
 
@@ -34,6 +35,19 @@ type WidgetsImport struct {
 var widgetsMu sync.Mutex
 
 var errNoProfiles = errors.New("the profiles folder is unavailable")
+
+// currentProfilesDir reads the chosen folder again: the resident process outlives a change of it.
+func (a *App) currentProfilesDir() string {
+	if a.config != nil {
+		if cfg, err := a.config.Load(); err == nil && cfg.ProfilesDir != "" && profile.CheckDir(cfg.ProfilesDir) == nil {
+			return filepath.Clean(cfg.ProfilesDir)
+		}
+	}
+	if store, err := a.defaultProfileStore(); err == nil {
+		return store.Dir
+	}
+	return ""
+}
 
 func (a *App) widgetsDir() (string, error) {
 	store := a.profileStore()

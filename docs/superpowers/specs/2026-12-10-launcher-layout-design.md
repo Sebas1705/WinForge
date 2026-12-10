@@ -1,6 +1,6 @@
 # Launcher window layout settings
 
-Status: draft, waiting for the owner's approval. Date: 2026-12-10. Extends `2026-12-10-app-hub-design.md`.
+Status: approved by the owner. Date: 2026-12-10. Extends `2026-12-10-app-hub-design.md`.
 
 ## Intent
 

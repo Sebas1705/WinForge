@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useState, type ChangeEvent} from "react";
 import {api} from "../api";
 import {resolveLang, t} from "../lib/i18n";
 import * as prefs from "../lib/settings";
@@ -39,6 +39,16 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
 
     const change = (id: CardId, part: Partial<WidgetCard>) =>
         setDraft((cards) => ({...cards, [id]: {...cards[id], ...part}}));
+
+    // Number fields keep what is being typed ("-", an empty box) and report only whole numbers.
+    const numberField = (id: CardId, key: "x" | "y" | "warnAt" | "criticalAt", part: Partial<WidgetCard> = {}) => ({
+        type: "number" as const,
+        key: `${id}-${key}-${state?.config.cards[id]?.[key]}`,
+        defaultValue: draft[id][key],
+        onChange: (e: ChangeEvent<HTMLInputElement>) => {
+            if (e.target.value !== "") change(id, {...part, [key]: Math.round(Number(e.target.value))});
+        },
+    });
 
     const save = () => run(async () => {
         if (!state) return;
@@ -95,12 +105,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                         </div>
                         <div className="hub-setup-actions">
                             <label>{t("widgets.x")}{" "}
-                                <input type="number" value={card.x}
-                                       onChange={(e) => change(id, {x: Math.round(Number(e.target.value)), placed: true})}/>
+                                <input {...numberField(id, "x", {placed: true})}/>
                             </label>
                             <label>{t("widgets.y")}{" "}
-                                <input type="number" value={card.y}
-                                       onChange={(e) => change(id, {y: Math.round(Number(e.target.value)), placed: true})}/>
+                                <input {...numberField(id, "y", {placed: true})}/>
                             </label>
                         </div>
                         {id === "disks" && <>
@@ -123,12 +131,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                             </fieldset>
                             <div className="hub-setup-actions">
                                 <label>{t("widgets.warnAt")}{" "}
-                                    <input type="number" min={1} max={100} value={card.warnAt}
-                                           onChange={(e) => change(id, {warnAt: Math.round(Number(e.target.value))})}/>
+                                    <input {...numberField(id, "warnAt")} min={1} max={100}/>
                                 </label>
                                 <label>{t("widgets.criticalAt")}{" "}
-                                    <input type="number" min={1} max={100} value={card.criticalAt}
-                                           onChange={(e) => change(id, {criticalAt: Math.round(Number(e.target.value))})}/>
+                                    <input {...numberField(id, "criticalAt")} min={1} max={100}/>
                                 </label>
                             </div>
                         </>}

@@ -1,6 +1,6 @@
 # Desktop widgets (Rainmeter) in WinForge
 
-Status: draft, waiting for the owner's approval. Date: 2026-12-10.
+Status: approved by the owner. Date: 2026-12-10.
 
 ## Intent
 

@@ -164,7 +164,7 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 	if !r.Running() {
 		return nil // nothing is shown, so there is nothing to hide
 	}
-	for _, id := range IDs {
+	for i, id := range IDs {
 		card, config := cfg.Cards[id], root+`\`+folders[id]
 		if !card.On {
 			if _, err := os.Stat(r.dir(id)); err == nil {
@@ -174,8 +174,13 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 			}
 			continue
 		}
+		// A card writes its position once shown; until then, keep new cards from piling up.
+		_, seenErr := os.Stat(filepath.Join(r.dir(id), "position.txt"))
 		if err := r.Bang("!ActivateConfig", config, folders[id]+".ini"); err != nil {
 			return err
+		}
+		if !card.Placed && errors.Is(seenErr, os.ErrNotExist) {
+			card.Placed, card.X, card.Y = true, 40+i*int(300*card.Scale), 40
 		}
 		if card.Placed {
 			if err := r.Bang("!Move", strconv.Itoa(card.X), strconv.Itoa(card.Y), config); err != nil {
