@@ -15,6 +15,7 @@ import (
 
 	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/hub"
+	"github.com/Sebas1705/WinForge/internal/widgets"
 )
 
 const hubTitle = "WinForge Hub"
@@ -43,15 +44,22 @@ func runHub(args []string) error {
 	show, quit := make(chan struct{}, 1), make(chan struct{}, 1)
 	go serveWindow(listener, func() { signalWindow(show) }, func() { signalWindow(quit) })
 
+	app := NewApp()
+	app.hubMode = true
+	stop, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go widgets.Run(stop, app.currentProfilesDir, widgets.FindRainmeter, widgets.SystemSources(), widgets.Interval)
+
+	// Without the launcher there is no window to load: only the cards are fed.
+	if !app.HubSettings().Enabled {
+		<-quit
+		return nil
+	}
+
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return fmt.Errorf("locate launcher WebView2 data folder: %w", err)
 	}
-	stop, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	app := NewApp()
-	app.hubMode = true
 	go app.listenHotkey(stop, func() { signalWindow(show) })
 	opts := windowOptions(app)
 	opts.Title = hubTitle
@@ -112,7 +120,7 @@ func (a *App) runHubWindow(stop, ctx context.Context, show, quit <-chan struct{}
 			runtime.Quit(ctx)
 			return
 		case <-show:
-			hub.CenterWindow(hubTitle)
+			hub.PlaceWindow(hubTitle, a.HubSettings().Layout.Window)
 			runtime.WindowShow(ctx)
 			runtime.EventsEmit(ctx, "hub:show")
 			unwatch()

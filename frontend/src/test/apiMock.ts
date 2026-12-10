@@ -25,13 +25,13 @@ const handlers = {
 export const api = {
     Mode: vi.fn(), HubView: vi.fn(), HubRefresh: vi.fn(), HubLaunch: vi.fn(), HubIcon: vi.fn(), HubHide: vi.fn(),
     HubOpenMain: vi.fn(), HubProblem: vi.fn(), HubImportAvailable: vi.fn(), HubImport: vi.fn(),
-    HubEditView: vi.fn(), HubSettings: vi.fn(), HubSetPreferences: vi.fn(), HubSetEnabled: vi.fn(), HubSetHotkey: vi.fn(), HubSave: vi.fn(),
+    HubEditView: vi.fn(), HubSettings: vi.fn(), HubSetPreferences: vi.fn(), HubSetLayout: vi.fn(), HubSetEnabled: vi.fn(), HubSetHotkey: vi.fn(), HubSave: vi.fn(),
     GetState: vi.fn(), Plan: vi.fn(), Apply: vi.fn(), Cancel: vi.fn(), SaveProfile: vi.fn(), DeleteProfile: vi.fn(),
     ProfileFromPC: vi.fn(), ExportProfile: vi.fn(), ExportWinget: vi.fn(), ExportConfigure: vi.fn(), ProfileDrift: vi.fn(), AcceptProfileState: vi.fn(), PickProfileFile: vi.fn(), CompareFile: vi.fn(), CompareCode: vi.fn(), CompareFiles: vi.fn(), ExportScript: vi.fn(), ImportProfile: vi.fn(),
     RestartAsAdmin: vi.fn(), OpenURL: vi.fn(), CheckUpdate: vi.fn(), InstallUpdate: vi.fn(), Upgrades: vi.fn(), PlanUpgrades: vi.fn(),
     ApplyUpgrades: vi.fn(), IgnoreUpdate: vi.fn(), ProfilesFolder: vi.fn(), SetProfilesFolder: vi.fn(), ResetProfilesFolder: vi.fn(), StopIgnoringUpdate: vi.fn(), HealthScan: vi.fn(), HealthUpdates: vi.fn(), HealthHistory: vi.fn(), HealthHistoryClear: vi.fn(), Battery: vi.fn(), EOLReport: vi.fn(), SaveTextFile: vi.fn(), OpenLink: vi.fn(),
     ResumePending: vi.fn(), PlanPending: vi.fn(), DiscardPending: vi.fn(), PlanUninstall: vi.fn(), ApplyUninstall: vi.fn(),
-    InstallWinget: vi.fn(), ShareCode: vi.fn(), ImportCode: vi.fn(), BackupSets: vi.fn(), PickFolder: vi.fn(), CreateBackup: vi.fn(),
+    InstallWinget: vi.fn(), ShareCode: vi.fn(), ImportCode: vi.fn(), BackupSets: vi.fn(), PickFolder: vi.fn(), WidgetsState: vi.fn(), WidgetsSave: vi.fn(), WidgetsKeepPositions: vi.fn(), WidgetsExport: vi.fn(), WidgetsPreviewImport: vi.fn(), WidgetsImport: vi.fn(), CreateBackup: vi.fn(),
     PickBackup: vi.fn(), RestoreSettings: vi.fn(), RestoreFolders: vi.fn(), Emulation: vi.fn(), PatchROM: vi.fn(),
     PlanRepairs: vi.fn(), ApplyRepairs: vi.fn(), RestartPC: vi.fn(), CancelRestart: vi.fn(),
     GamesState: vi.fn(), SetGamesRoot: vi.fn(), InstallGame: vi.fn(), RemoveGame: vi.fn(), PlayGame: vi.fn(), OpenGameFolder: vi.fn(),
@@ -67,6 +67,7 @@ export function resetApi(state: State = makeState()): void {
     });
     api.HubEditView.mockResolvedValue({groups: [], uncatalogued: [], entries: {}, problem: ""});
     api.HubSetPreferences.mockResolvedValue(undefined);
+    api.HubSetLayout.mockResolvedValue(undefined);
     api.HubSetEnabled.mockResolvedValue(undefined);
     api.HubSetHotkey.mockResolvedValue(undefined);
     api.HubSave.mockResolvedValue(undefined);

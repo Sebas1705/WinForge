@@ -26,6 +26,7 @@ import {Health} from "./views/Health";
 import {Backup} from "./views/Backup";
 import {Games} from "./views/Games";
 import {LauncherSetup} from "./views/LauncherSetup";
+import {Widgets} from "./views/Widgets";
 import {Developer} from "./views/Developer";
 import {Privacy} from "./views/Privacy";
 import {Startup} from "./views/Startup";
@@ -36,7 +37,7 @@ import {Profiles} from "./views/Profiles";
 import {historyError} from "./views/History";
 import {Updates} from "./views/Updates";
 
-type Tab = "home" | "profiles" | "catalog" | "updates" | "health" | "backup" | "games" | "storage" | "startup" | "developer" | "privacy" | "uninstall" | "launcher";
+type Tab = "home" | "profiles" | "catalog" | "updates" | "health" | "backup" | "games" | "storage" | "startup" | "developer" | "privacy" | "uninstall" | "launcher" | "widgets";
 
 interface Runner {
     /** Called when the person confirms the plan. */
@@ -53,7 +54,7 @@ interface Runner {
 // Go names runs that have no profile by what they do; show that in the person's language.
 const pendingTitle = (title: string) => (title === "updates" ? t("run.updateTitle") : title === "uninstall" ? t("detail.uninstall") : title);
 
-const NAV_ICON: Record<Tab, IconName> = {home: "home", profiles: "layers", catalog: "grid", updates: "download", health: "pulse", backup: "archive", games: "gamepad", storage: "disk", startup: "rocket", developer: "code", privacy: "lock", uninstall: "trash", launcher: "grid"};
+const NAV_ICON: Record<Tab, IconName> = {home: "home", profiles: "layers", catalog: "grid", updates: "download", health: "pulse", backup: "archive", games: "gamepad", storage: "disk", startup: "rocket", developer: "code", privacy: "lock", uninstall: "trash", launcher: "grid", widgets: "board"};
 
 function tourSeen(): boolean {
     try { return localStorage.getItem("winforge.tour") === "1"; } catch { return true; }
@@ -593,6 +594,7 @@ export default function App() {
         ["uninstall", t("nav.uninstall"), null],
         ["games", t("nav.games"), null],
         ["launcher", t("hub.nav"), null],
+        ["widgets", t("widgets.nav"), null],
         ["backup", t("nav.backup"), null],
     ];
 
@@ -696,7 +698,7 @@ export default function App() {
                 )}
 
                 <main>
-                    {tab === "launcher" ? <LauncherSetup/> : !state ? <div className="pad"><h2>{t("rail.scanning")}</h2><ScanProgress kind="pc" current={scanStep.pc ?? null}/></div> : tab === "home" ? (
+                    {tab === "launcher" ? <LauncherSetup/> : tab === "widgets" ? <Widgets onInstallRainmeter={() => void startProfile(selectionProfile(["rainmeter"], "Rainmeter"))}/> : !state ? <div className="pad"><h2>{t("rail.scanning")}</h2><ScanProgress kind="pc" current={scanStep.pc ?? null}/></div> : tab === "home" ? (
                         <Home apps={state.apps} profiles={state.profiles} featured={state.featured ?? []} upgrades={pending} upgradesBusy={upgradesBusy}
                               health={health} onOpenHealth={() => go("health")} onOpenPopular={() => { setCategory(POPULAR); setTab("catalog"); }}
                               onInstallApp={(a) => void startProfile(selectionProfile([a.id], a.name))} onDetail={setDetail}

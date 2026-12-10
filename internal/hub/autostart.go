@@ -56,6 +56,21 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 	if err != nil {
 		return err
 	}
+	if !enabled && cfg.Hub.Widgets {
+		// The cards still need the process: restart it without the shortcut.
+		if err := s.saveEnabled(false, ""); err != nil {
+			return err
+		}
+		return s.restart(running)
+	}
+	stoppedForCards := enabled && !cfg.Hub.Enabled && running
+	if stoppedForCards {
+		// It runs only for the cards and holds no shortcut yet.
+		if err := s.Stop(); err != nil {
+			return err
+		}
+		running = false
+	}
 	if !enabled {
 		if err := s.Stop(); err != nil {
 			return err
@@ -72,7 +87,7 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 		return nil
 	}
 	if err := s.Autostart.Set(s.Exe); err != nil {
-		return err
+		return errors.Join(err, s.restartIf(stoppedForCards))
 	}
 	problem := cfg.Hub.Problem
 	if !running {
@@ -91,12 +106,52 @@ func (s ResidentSettings) SetEnabled(enabled bool) error {
 			settings.Problem = problem
 		}
 	}); err != nil {
-		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled))
+		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled || cfg.Hub.Widgets), s.restartIf(stoppedForCards))
 	}
 	if err := s.restartIf(!running); err != nil {
-		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled), s.saveEnabled(cfg.Hub.Enabled, cfg.Hub.Problem))
+		return errors.Join(err, s.undoAutostart(cfg.Hub.Enabled || cfg.Hub.Widgets), s.saveEnabled(cfg.Hub.Enabled, cfg.Hub.Problem))
 	}
 	return nil
+}
+
+// SetWidgets keeps the resident process for the desktop cards, restarting it so that they are
+// read at once, or lets it go when neither they nor the launcher need it.
+func (s ResidentSettings) SetWidgets(on bool) error {
+	cfg, err := s.Store.Load()
+	if err != nil {
+		return err
+	}
+	running, err := s.Running()
+	if err != nil {
+		return err
+	}
+	if !on && !cfg.Hub.Widgets {
+		return nil
+	}
+	if on {
+		if err := s.Autostart.Set(s.Exe); err != nil {
+			return err
+		}
+	}
+	if err := s.Store.UpdateHub(func(settings *appconfig.HubSettings) { settings.Widgets = on }); err != nil {
+		return err
+	}
+	if on || cfg.Hub.Enabled {
+		return s.restart(running)
+	}
+	if err := s.Stop(); err != nil {
+		return err
+	}
+	return s.Autostart.Remove()
+}
+
+func (s ResidentSettings) restart(running bool) error {
+	if running {
+		if err := s.Stop(); err != nil {
+			return err
+		}
+	}
+	return s.Start(s.Exe)
 }
 
 func (s ResidentSettings) SetHotkey(value string) error {

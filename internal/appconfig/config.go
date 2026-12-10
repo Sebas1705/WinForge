@@ -19,11 +19,14 @@ type Config struct {
 
 // HubSettings keeps launcher preferences shared by the main and launcher windows.
 type HubSettings struct {
-	Enabled  bool   `json:"enabled"`
+	Enabled  bool   `json:"enabled"` // the launcher
+	Widgets  bool   `json:"widgets"` // some desktop card is on
 	Hotkey   string `json:"hotkey"`
 	Language string `json:"language"`
 	Theme    string `json:"theme"`
 	Problem  string `json:"problem"`
+
+	Layout LayoutSettings `json:"layout"`
 }
 
 // Store keeps the config in one JSON file, written atomically.
@@ -121,6 +124,9 @@ func (s *Store) UpdateHub(update func(*HubSettings)) error {
 		if next.Enabled != c.Hub.Enabled {
 			hubFields["enabled"], _ = json.Marshal(next.Enabled)
 		}
+		if next.Widgets != c.Hub.Widgets {
+			hubFields["widgets"], _ = json.Marshal(next.Widgets)
+		}
 		for key, value := range map[string][2]string{
 			"hotkey":   {c.Hub.Hotkey, next.Hotkey},
 			"language": {c.Hub.Language, next.Language},
@@ -135,6 +141,9 @@ func (s *Store) UpdateHub(update func(*HubSettings)) error {
 			} else {
 				hubFields[key], _ = json.Marshal(value[1])
 			}
+		}
+		if next.Layout != c.Hub.Layout {
+			hubFields["layout"], _ = json.Marshal(next.Layout)
 		}
 		fields["hub"], _ = json.Marshal(hubFields)
 		return true, nil

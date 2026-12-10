@@ -5,7 +5,8 @@ import {EventsOn} from "../wailsjs/runtime/runtime";
 import type {HealthResult} from "./lib/health";
 import type {EOLReport} from "./lib/eol";
 import type {BatteryInfo, HHView} from "./lib/hhist";
-import type {HubEditView, HubEntry, HubSettings, HubView} from "./lib/hub";
+import type {HubEditView, HubEntry, HubLayout, HubSettings, HubView} from "./lib/hub";
+import type {WidgetsConfig, WidgetsImport, WidgetsState} from "./lib/widgets";
 import type {LangSetting, Theme} from "./lib/settings";
 import type {InstallEvent, Plan, Profile, State, UpgradeInfo} from "./lib/model";
 
@@ -177,6 +178,7 @@ export const api = Go as unknown as {
     HubProblem(): Promise<string>;
     HubSettings(): Promise<HubSettings>;
     HubSetPreferences(language: LangSetting, theme: Theme): Promise<void>;
+    HubSetLayout(layout: HubLayout): Promise<void>;
     HubSetEnabled(enabled: boolean): Promise<void>;
     HubSetHotkey(hotkey: string): Promise<void>;
     HubSave(entries: Record<string, HubEntry>, groups: string[]): Promise<void>;
@@ -238,6 +240,12 @@ export const api = Go as unknown as {
     ImportCode(code: string): Promise<ImportResult>;
     BackupSets(): Promise<BackupSet[]>;
     PickFolder(): Promise<string>;
+    WidgetsState(): Promise<WidgetsState>;
+    WidgetsSave(config: WidgetsConfig): Promise<void>;
+    WidgetsKeepPositions(): Promise<void>;
+    WidgetsExport(): Promise<boolean>;
+    WidgetsPreviewImport(): Promise<WidgetsImport>;
+    WidgetsImport(): Promise<void>;
     CreateBackup(req: BackupRequest): Promise<BackupResult>;
     PickBackup(): Promise<BackupPreview | null>;
     RestoreSettings(ids: string[]): Promise<RestoreResult>;

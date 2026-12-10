@@ -19,7 +19,7 @@ func LockResident() (func(), error)                                { return nil,
 func ListenPipe(string) (net.Listener, error)                      { return nil, ErrPipeUnavailable }
 func SendPipe(string, string) error                                { return ErrPipeUnavailable }
 func StopResident() error                                          { return ErrPipeUnavailable }
-func CenterWindow(string)                                          {}
+func PlaceWindow(string, string)                                   {}
 func AllowForeground(uint32)                                       {}
 
 func WatchFocus(context.Context, string, func()) {}

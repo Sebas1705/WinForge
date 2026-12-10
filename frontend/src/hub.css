@@ -49,7 +49,8 @@
     height: 100%;
     padding: 8px;
 }
-.hub-app-icon { --size: 32px; width: var(--size); height: var(--size); }
+.hub-app-icon { --size: var(--hub-icon, 32px); width: var(--size); height: var(--size); }
+.hub-app-icon img { width: 100%; height: 100%; }
 .hub-badge { margin-inline-start: auto; }
 .hub-skip {
     position: absolute;
@@ -65,7 +66,7 @@
     .hub button, .hub-setup button { transition: none; }
 }
 .hub-setup { padding: clamp(12px, 3vw, 34px); overflow-wrap: anywhere; }
-.hub-setup form { max-width: 68ch; margin-bottom: 20px; }
+.hub-setup form, .hub-setup-window { max-width: 68ch; margin-bottom: 20px; }
 .hub-setup fieldset {
     min-width: 0;
     margin: 0;
@@ -95,3 +96,7 @@
 @media (min-width: 1000px) {
     .hub-setup-entry { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 }
+.widgets-card { max-width: 68ch; margin-block: 0 16px; }
+.widgets-card > .hub-setup-actions { margin-bottom: 10px; }
+.widgets input[type=number] { width: 7ch; }
+.widgets input[type=color] { width: 44px; min-height: 32px; padding: 2px; }

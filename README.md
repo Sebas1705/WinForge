@@ -44,6 +44,13 @@ WinForge scans the PC, shows which apps of a **curated catalog** are installed, 
 
 App Hub is a keyboard launcher for finding and opening installed apps and games. It is off by default. Enable it in Settings to start it at sign-in. Its default global shortcut is **Ctrl+Shift+Space**, which takes that combination away from VS Code and JetBrains IDEs while the Hub is running. You can change the shortcut in Settings.
 
+## Desktop widgets
+
+The **Widgets** page puts cards on the desktop, drawn by [Rainmeter](https://www.rainmeter.net/) and fed by WinForge:
+storage and your git projects. Choose which are shown, their size, colour, title, position and content, then
+**Save and apply**. Settings can be exported and imported; the file holds folder paths, never tokens. WinForge only
+writes inside its own `WinForge` skins folder, and stays in the background from sign-in while a card is on.
+
 ## Trust model
 
 | Thing | Where it lives | Can it run code? |
