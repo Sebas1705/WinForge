@@ -154,6 +154,7 @@ func (s Sources) reviews(ctx context.Context, card Card, lang string) (View, err
 	view.Head, view.HeadColor = fmt.Sprintf(word(lang, "waitingHead"), len(prs)), amber
 	if len(prs) == 0 {
 		view.Head, view.HeadColor = word(lang, "upToDate"), green
+		view.Items = []Item{{Title: word(lang, "nothingToReview"), Detail: word(lang, "noRequests")}}
 	}
 	for _, p := range prs {
 		_, name, _ := strings.Cut(p.Repository.NameWithOwner, "/")

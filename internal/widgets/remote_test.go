@@ -155,3 +155,11 @@ func TestAIShowsOnlyWhatIsChosen(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestAnEmptyReviewListSaysSo(t *testing.T) {
+	s := remoteSources(map[string]string{"gh search prs": "[]"})
+	v := s.Collect(context.Background(), "reviews", card("reviews"), "es")
+	if v.Head != "AL DÍA" || len(v.Items) != 1 || v.Items[0].Title != "Nada que revisar" || v.Items[0].Open != "" {
+		t.Fatalf("%+v", v)
+	}
+}
