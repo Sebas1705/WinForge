@@ -229,6 +229,7 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                 <legend>{t("widgets.importTitle")}</legend>
                 <p>{preview.file}</p>
                 <p>{t("widgets.importCards", {cards: preview.cards.map((c) => t(`widgets.${c as CardId}`)).join(", ") || "—"})}</p>
+                {(preview.folders?.length ?? 0) > 0 && <p>{t("widgets.importFolders", {items: preview.folders!.join(", ")})}</p>}
                 {preview.missing.length > 0 && <p>{t("widgets.importMissing", {items: preview.missing.join(", ")})}</p>}
                 <div className="hub-setup-actions">
                     <button ref={applyImport} type="button" className="primary" onClick={() => void run(async () => {

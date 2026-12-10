@@ -40,6 +40,7 @@ export function ProfileWidgets({profile, say, onChanged}: {
             </div>
             {preview && <div role="group" aria-label={t("widgets.importTitle")}>
                 <p>{t("widgets.importCards", {cards: preview.cards.map((c) => t(`widgets.${c as CardId}`)).join(", ") || "—"})}</p>
+                {(preview.folders?.length ?? 0) > 0 && <p>{t("widgets.importFolders", {items: preview.folders!.join(", ")})}</p>}
                 {preview.missing.length > 0 && <p>{t("widgets.importMissing", {items: preview.missing.join(", ")})}</p>}
                 <div className="actions">
                     <button className="primary" autoFocus disabled={busy} onClick={() => void run(async () => {

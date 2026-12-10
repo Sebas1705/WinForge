@@ -44,13 +44,21 @@ func TestEveryCardDraws(t *testing.T) {
 			view.Sensors = &Sensors{Host: "pc", CPUTemp: "/amdcpu/0/temperature/2", CPULoad: "/amdcpu/0/load/0", RAMLoad: "/ram/load/0", RAMTotal: 64}
 		}
 		skin := decode(t, Skin(cfg.Cards[id], view))
-		sections := map[string]bool{}
+		// Rainmeter keeps the first of a repeated section or key and ignores the rest.
+		sections, keys, section := map[string]bool{}, map[string]bool{}, ""
 		for _, line := range strings.Split(skin, "\r\n") {
 			if strings.HasPrefix(line, "[") {
 				if sections[line] {
 					t.Errorf("%s: %s twice", id, line)
 				}
-				sections[line] = true
+				sections[line], section = true, line
+				continue
+			}
+			if key, _, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, ";") {
+				if keys[section+key] {
+					t.Errorf("%s: %s %s twice", id, section, key)
+				}
+				keys[section+key] = true
 			}
 		}
 		if strings.Contains(skin, "NaN") || strings.Contains(skin, "%!") {

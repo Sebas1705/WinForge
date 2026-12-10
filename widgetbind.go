@@ -30,6 +30,7 @@ type WidgetsImport struct {
 	File    string   `json:"file"` // empty when the dialog was cancelled
 	Cards   []string `json:"cards"`
 	Missing []string `json:"missing"` // folders and drives that are not on this PC
+	Folders []string `json:"folders"` // folders the cards would read
 }
 
 var widgetsMu sync.Mutex
@@ -165,7 +166,7 @@ func (a *App) WidgetsExport() (bool, error) {
 
 // WidgetsPreviewImport reads a file the person chooses and says what importing it would do.
 func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
-	result := WidgetsImport{Cards: []string{}, Missing: []string{}}
+	result := WidgetsImport{Cards: []string{}, Missing: []string{}, Folders: []string{}}
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Filters: []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}},
 	})
@@ -190,7 +191,7 @@ func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
 
 // stageWidgets holds settings until the person confirms them, and says what applying them would do.
 func (a *App) stageWidgets(cfg widgets.Config, from string) WidgetsImport {
-	result := WidgetsImport{File: from, Cards: []string{}, Missing: []string{}}
+	result := WidgetsImport{File: from, Cards: []string{}, Missing: []string{}, Folders: []string{}}
 	var drives []string
 	if volumes, err := widgets.SystemSources().Volumes(); err == nil {
 		for _, v := range volumes {
@@ -201,6 +202,7 @@ func (a *App) stageWidgets(cfg widgets.Config, from string) WidgetsImport {
 	for _, id := range widgets.IDs {
 		if cfg.Cards[id].On {
 			result.Cards = append(result.Cards, id)
+			result.Folders = append(result.Folders, cfg.Cards[id].Folders...)
 		}
 	}
 	widgetsMu.Lock()

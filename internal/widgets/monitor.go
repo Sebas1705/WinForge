@@ -82,7 +82,7 @@ func findSensors(data []byte) (Sensors, error) {
 		" 12-Core Processor", "", " 8-Core Processor", "", " 6-Core Processor", "")
 	found.CPUName, found.GPUName = short.Replace(names[found.CPULoad]), short.Replace(names[found.GPULoad])
 	available := pick([]string{"/ram/"}, "Data", "Available")
-	found.RAMTotal = int(math.Round(values[found.RAMUsed] + values[available]))
+	found.RAMTotal = int(math.Ceil(values[found.RAMUsed] + values[available])) // part of the memory is reserved
 	return found, nil
 }
 

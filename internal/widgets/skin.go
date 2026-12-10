@@ -42,7 +42,12 @@ func (c *canvas) n(v float64) string {
 func (c *canvas) line(format string, args ...any) { fmt.Fprintf(&c.b, format+"\n", args...) }
 
 func (c *canvas) text(name string, x, y, size, width float64, color, value string, extra ...string) {
-	c.line("[%s]\nMeter=String\nX=%s\nY=%s\nFontFace=Segoe UI Variable Text\nFontSize=%s\nFontColor=%s\nAntiAlias=1", name, c.n(x), c.n(y), c.n(size), color)
+	c.font("Segoe UI Variable Text", name, x, y, size, width, color, value, extra...)
+}
+
+// font is text in a chosen face. Rainmeter keeps the first of a repeated key, so it is written once.
+func (c *canvas) font(face, name string, x, y, size, width float64, color, value string, extra ...string) {
+	c.line("[%s]\nMeter=String\nX=%s\nY=%s\nFontFace=%s\nFontSize=%s\nFontColor=%s\nAntiAlias=1", name, c.n(x), c.n(y), face, c.n(size), color)
 	if width > 0 {
 		c.line("W=%s\nClipString=1", c.n(width))
 	}
@@ -67,8 +72,8 @@ var labels = map[string]map[string]string{
 var headings = map[string]map[string]string{
 	"en": {"github": "Recent repos", "githubMore": "Open PRs", "reviews": "To review", "projects": "Local repos", "disks": "Storage",
 		"runners": "Self-hosted", "docker": "Containers", "dockerMore": "Disk usage", "ai": "Ollama", "aiMore": "Claude Code"},
-	"es": {"github": "Repos recientes", "githubMore": "PRs abiertos", "reviews": "Por revisar", "projects": "Repos locales", "disks": "Almacenamiento",
-		"runners": "Autoalojados", "docker": "Contenedores", "dockerMore": "Uso de disco", "ai": "Ollama", "aiMore": "Claude Code"},
+	"es": {"github": "Recientes", "githubMore": "PRs abiertos", "reviews": "Por revisar", "projects": "Locales", "disks": "Almacenamiento",
+		"runners": "Propios", "docker": "Contenedores", "dockerMore": "Uso de disco", "ai": "Ollama", "aiMore": "Claude Code"},
 }
 
 func translated(table map[string]map[string]string, key, lang string) string {
@@ -135,7 +140,8 @@ func Skin(card Card, view View) []byte {
 
 	c.line("; Written by WinForge. Changes here are replaced from the Widgets page.")
 	c.line("[Rainmeter]\nUpdate=250\nAccurateText=1\nDynamicWindowSize=1\n")
-	c.line("[Variables]\nOff=0\nMOff=0\n@Include=#CURRENTPATH#data.inc\n")
+	// Empty values first: data written by another version must not leave "#Error#" on the card.
+	c.line("[Variables]\nOff=0\nMOff=0\nStatus=\nSummary=\nNote=\nError=\nHead=\nMHead=\nHeadCol=255,255,255,0\nMHeadCol=255,255,255,0\n@Include=#CURRENTPATH#data.inc\n")
 	of := "of"
 	if view.Lang == "es" {
 		of = "de"
@@ -144,8 +150,9 @@ func Skin(card Card, view View) []byte {
 	if main.style == "mark" {
 		mark = 1
 	}
-	c.line("[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=%d\nMoreRows=%d\nChars=%d\nMoreChars=%d\nMark=%d\nBarWidth=%s\nBarHeight=%s\nOf=%s\n",
-		rows, moreRows, main.chars, max(more.chars, 1), mark, c.n(198.7), c.n(5.9), of)
+	counter := map[string]string{"github": "head", "ai": "head", "projects": "note", "reviews": "note", "docker": "note"}[view.ID]
+	c.line("[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=%d\nMoreRows=%d\nChars=%d\nMoreChars=%d\nMark=%d\nBarWidth=%s\nBarHeight=%s\nOf=%s\nCounter=%s\n",
+		rows, moreRows, main.chars, max(more.chars, 1), mark, c.n(198.7), c.n(5.9), of, counter)
 	c.line("; The data file is read again once a minute.")
 	c.line("[mTick]\nMeasure=Calc\nFormula=Counter %% 240\nIfCondition=mTick=239\nIfTrueAction=[!Refresh]\nDynamicVariables=1\n")
 	c.panel(baseWidth, height)
@@ -159,7 +166,11 @@ func Skin(card Card, view View) []byte {
 	c.text("Status", 209.8, 12.7, 9.8, 0, rgbDim, "#Status#", "StringAlign=Right")
 
 	headingAt := func(prefix, text string, y float64) {
-		c.text(prefix+"Heading", 11, y, 13.7, 140, rgbText, text, "StringStyle=Bold")
+		width := 125.0
+		if view.ID == "disks" {
+			width = 198.7 // nothing beside it
+		}
+		c.text(prefix+"Heading", 11, y, 13.7, width, rgbText, text, "StringStyle=Bold")
 		c.text(prefix+"HeadRight", 209.8, y+2.9, 10.8, 0, "#"+prefix+"HeadCol#", "#"+prefix+"Head#", "StringAlign=Right", "StringStyle=Bold")
 	}
 	headingAt("", translated(headings, view.ID, view.Lang), 43)
@@ -188,7 +199,9 @@ func (c *canvas) rows(prefix string, section, count int, top float64, l layout, 
 		title := func(x, size, width float64, color string) { c.text(name("Name"), x, y, size, width, color, "") }
 		right := func(color string) { c.text(name("Right"), 209.8, y, 10.8, 0, color, "", "StringAlign=Right") }
 		detail := func(x, dy, width float64) { c.text(name("Detail"), x, y+dy, 8.8, width, rgbDim, "") }
-		dot := func(dy, size float64, value string) { c.text(name("Dot"), 11, y+dy, size, 0, "255,255,255,0", value) }
+		dot := func(dy, size float64, value string) {
+			c.font("Segoe UI Symbol", name("Dot"), 11, y+dy, size, 0, "255,255,255,0", value)
+		}
 		switch l.style {
 		case "mark":
 			dot(0, 10.8, "")
@@ -220,10 +233,10 @@ func (c *canvas) rows(prefix string, section, count int, top float64, l layout, 
 		case "small":
 			title(11, 9.8, 198.7, rgbSub)
 		case "pair":
-			title(11, 10.8, 138, rgbText)
+			title(11, 10.8, 170, rgbText)
 			right(rgb(accent))
 		case "usage":
-			title(11, 10.8, 110, rgbText)
+			title(11, 10.8, 135, rgbText)
 			right(rgbSub)
 			if i == 1 { // only the first line, images, says what can be reclaimed
 				h = 46.9
@@ -296,10 +309,14 @@ local function paint()
         set(p .. 'Right' .. r, 'FontColor', color)
       end
     end
-    if n > l.rows and l.rows > 0 then
-      set(p .. 'HeadRight', 'Text', (l.off + 1) .. '-' .. (l.off + l.rows) .. ' ' .. l.of .. ' ' .. n)
-    else
-      set(p .. 'HeadRight', 'Text', var(p .. 'Head'))
+    local range = n > l.rows and ((l.off + 1) .. '-' .. (l.off + l.rows) .. ' ' .. l.of .. ' ' .. n) or ''
+    local head = var(p .. 'Head')
+    if l.counter == 'head' and range ~= '' then head = range end
+    set(p .. 'HeadRight', 'Text', head)
+    if l.counter == 'note' then
+      local note = var(p .. 'Note')
+      if range ~= '' then note = note ~= '' and (range .. '  ·  ' .. note) or range end
+      set(p .. 'Note', 'Text', note)
     end
   end
   SKIN:Bang('!UpdateMeter', '*')
@@ -308,14 +325,14 @@ end
 
 function Initialize()
   lists = {}
-  local function add(prefix, rows, limit, mark)
+  local function add(prefix, rows, limit, mark, counter)
     if rows > 0 then
-      lists[#lists + 1] = {prefix = prefix, rows = rows, chars = limit, mark = mark, off = tonumber(var(prefix .. 'Off')) or 0,
+      lists[#lists + 1] = {prefix = prefix, rows = rows, chars = limit, mark = mark, counter = counter, off = tonumber(var(prefix .. 'Off')) or 0,
         bar = tonumber(SELF:GetOption('BarWidth')) or 0, thick = tonumber(SELF:GetOption('BarHeight')) or 0, of = SELF:GetOption('Of')}
     end
   end
-  add('', tonumber(SELF:GetOption('Rows')) or 0, tonumber(SELF:GetOption('Chars')) or 22, SELF:GetOption('Mark') == '1')
-  add('M', tonumber(SELF:GetOption('MoreRows')) or 0, tonumber(SELF:GetOption('MoreChars')) or 22, false)
+  add('', tonumber(SELF:GetOption('Rows')) or 0, tonumber(SELF:GetOption('Chars')) or 22, SELF:GetOption('Mark') == '1', SELF:GetOption('Counter'))
+  add('M', tonumber(SELF:GetOption('MoreRows')) or 0, tonumber(SELF:GetOption('MoreChars')) or 22, false, 'head')
 end
 
 function Update()

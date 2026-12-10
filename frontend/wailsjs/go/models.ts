@@ -2978,6 +2978,7 @@ export namespace main {
 	    file: string;
 	    cards: string[];
 	    missing: string[];
+	    folders: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new WidgetsImport(source);
@@ -2988,6 +2989,7 @@ export namespace main {
 	        this.file = source["file"];
 	        this.cards = source["cards"];
 	        this.missing = source["missing"];
+	        this.folders = source["folders"];
 	    }
 	}
 	export class WidgetsState {

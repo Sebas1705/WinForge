@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -114,6 +115,7 @@ func (s Sources) github(ctx context.Context, card Card, lang string) (View, erro
 	if err != nil {
 		return view, err
 	}
+	view.HeadColor = card.Accent // the first list shows only its counter there
 	view.MoreHead, view.MoreHeadColor = strconv.Itoa(len(prs)), card.Accent
 	for _, p := range prs {
 		_, name, _ := strings.Cut(p.Repository.NameWithOwner, "/")
@@ -207,6 +209,7 @@ func (s Sources) runners(ctx context.Context, card Card, lang string) (View, err
 		}
 		view.Items = append(view.Items, item)
 	}
+	slices.SortStableFunc(view.Items, func(a, b Item) int { return cmp.Compare(a.Title, b.Title) })
 	view.Summary = fmt.Sprintf(word(lang, "runners"), online, len(view.Items), busy)
 	view.Head, view.HeadColor = word(lang, "allOnline"), green
 	if online < len(view.Items) {
@@ -214,6 +217,8 @@ func (s Sources) runners(ctx context.Context, card Card, lang string) (View, err
 	}
 	return view, nil
 }
+
+var unit = regexp.MustCompile(`^([0-9.]+)([kKMGT]?B)`)
 
 // megabytes reads docker's "12.5MiB" or "1.2GiB".
 func megabytes(text string) float64 {
@@ -270,9 +275,6 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	}
 	view.Head, view.HeadColor = word(lang, "running"), green
 	view.Summary = fmt.Sprintf("%d up  ·  CPU %.1f%%  ·  %s", len(all), cpu, memory(mem))
-	if len(all) > card.Rows {
-		view.Note = fmt.Sprintf(word(lang, "moreContainers"), len(all)-card.Rows)
-	}
 	if card.HideUsage {
 		return view, nil
 	}
@@ -286,7 +288,7 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	}
 	field := func(kind string, i int) string {
 		if row := byType[kind]; i < len(row) {
-			return row[i]
+			return unit.ReplaceAllString(row[i], "$1 $2") // "28.7GB" reads better apart
 		}
 		return "–"
 	}

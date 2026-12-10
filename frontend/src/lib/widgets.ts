@@ -10,4 +10,4 @@ export interface WidgetCard {
 }
 export interface WidgetsConfig { version: number; language: string; cards: Record<string, WidgetCard> }
 export interface WidgetsState { config: WidgetsConfig; installed: boolean; drives: string[]; otherSkins: string[] }
-export interface WidgetsImport { file: string; cards: string[]; missing: string[] }
+export interface WidgetsImport { file: string; cards: string[]; missing: string[]; folders?: string[] }
