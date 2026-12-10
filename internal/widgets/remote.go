@@ -331,7 +331,8 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 		if unhealthy[c.name] {
 			color = red
 		}
-		view.Items = append(view.Items, Item{Title: c.name, Detail: images[c.name], Right: fmt.Sprintf("%.1f%%   %s", c.cpu, memory(c.mem)), Color: color})
+		view.Items = append(view.Items, Item{Title: c.name, Detail: images[c.name], Right: fmt.Sprintf("%.1f%%   %s", c.cpu, memory(c.mem)), Color: color,
+			Open: dockerDesktop()})
 	}
 	view.Head, view.HeadColor = word(lang, "running"), green
 	view.Summary = fmt.Sprintf("%d up  ·  CPU %.1f%%  ·  %s", len(all), cpu, memory(mem))

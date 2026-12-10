@@ -59,8 +59,13 @@ func Sanitize(s string, max int) string {
 	return s
 }
 
-// openTarget keeps a click action only when it is an existing folder or an https address
-// that Rainmeter takes literally.
+// dockerDesktop is the one program a card may start: it is where containers are looked after.
+func dockerDesktop() string {
+	return filepath.Join(os.Getenv("ProgramFiles"), "Docker", "Docker", "Docker Desktop.exe")
+}
+
+// openTarget keeps a click action only when it is an existing folder, an https address that
+// Rainmeter takes literally, or Docker Desktop.
 func openTarget(s string) string {
 	if s == "" || strings.ContainsAny(s, "[]#%\"\r\n") {
 		return ""
@@ -69,7 +74,7 @@ func openTarget(s string) string {
 		return s
 	}
 	if filepath.IsAbs(s) && !strings.HasPrefix(s, `\\`) {
-		if info, err := os.Stat(s); err == nil && info.IsDir() {
+		if info, err := os.Stat(s); err == nil && (info.IsDir() || s == dockerDesktop()) {
 			return s
 		}
 	}

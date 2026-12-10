@@ -111,3 +111,17 @@ func TestListsFollowTheRowsChosen(t *testing.T) {
 		t.Error("rows ignored")
 	}
 }
+
+func TestDockerDesktopIsTheOnlyProgramACardStarts(t *testing.T) {
+	programs := t.TempDir()
+	t.Setenv("ProgramFiles", programs)
+	other := filepath.Join(programs, "Docker", "Docker", "other.exe")
+	for _, p := range []string{dockerDesktop(), other} {
+		if err := writeFile(p, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if openTarget(dockerDesktop()) != dockerDesktop() || openTarget(other) != "" {
+		t.Fatal(openTarget(dockerDesktop()), openTarget(other))
+	}
+}
