@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -181,6 +183,8 @@ type Manifest struct {
 	HasProfile bool         `json:"hasProfile,omitempty"`
 	Apps       int          `json:"apps,omitempty"`
 	Folders    []FolderInfo `json:"folders,omitempty"`
+	// HasInventory is true when inventory.json (what is on the PC) is inside.
+	HasInventory bool `json:"hasInventory,omitempty"`
 	// Sums holds the SHA-256 of every other entry, so damage or editing is noticed.
 	Sums map[string]string `json:"sums,omitempty"`
 }
@@ -196,8 +200,11 @@ type Options struct {
 	// Folders are directories the person chose. They are restored into a
 	// folder the person chooses then, never to where they came from.
 	Folders []string
-	Host    string
-	App     string
+	// Extra are further entries of a full copy: inventory.json,
+	// recipes/<name>.yml and winforge/<path>.
+	Extra map[string][]byte
+	Host  string
+	App   string
 }
 
 type writer struct {
@@ -276,6 +283,19 @@ func Create(out io.Writer, o Options) (*Manifest, error) {
 		}
 		m.HasProfile, m.Apps = true, o.Apps
 	}
+	for _, name := range slices.Sorted(maps.Keys(o.Extra)) {
+		b := o.Extra[name]
+		if !extraName(name) {
+			return nil, fmt.Errorf("%q cannot be added to a backup", name)
+		}
+		if int64(len(b)) > maxFile {
+			return nil, fmt.Errorf("%q is too large to back up", name)
+		}
+		if err := w.put(name, b); err != nil {
+			return nil, err
+		}
+		m.HasInventory = m.HasInventory || name == inventoryName
+	}
 	var bytesLeft = maxFolders
 	for i, dir := range o.Folders {
 		fi, err := addFolder(w, dir, fmt.Sprintf("%s/%d", foldersDir, i+1), &bytesLeft)
@@ -284,7 +304,7 @@ func Create(out io.Writer, o Options) (*Manifest, error) {
 		}
 		m.Folders = append(m.Folders, fi)
 	}
-	if len(m.Sets) == 0 && !m.HasProfile && len(m.Folders) == 0 {
+	if len(m.Sets) == 0 && !m.HasProfile && len(m.Folders) == 0 && len(o.Extra) == 0 {
 		return nil, errors.New("nothing to back up")
 	}
 	m.Sums = w.sums
@@ -474,6 +494,51 @@ func Profile(ra io.ReaderAt, size int64) ([]byte, error) {
 		}
 	}
 	return nil, nil
+}
+
+const inventoryName = "inventory.json"
+
+// extraName reports whether name is one of the extra entries of a full copy.
+func extraName(name string) bool {
+	if name == inventoryName {
+		return true
+	}
+	// fs.ValidPath refuses "..", empty segments and a leading slash.
+	if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) {
+		return false
+	}
+	if file, ok := strings.CutPrefix(name, "recipes/"); ok {
+		return !strings.Contains(file, "/") && strings.HasSuffix(file, ".yml") && file != ".yml"
+	}
+	return strings.HasPrefix(name, "winforge/")
+}
+
+// Extra returns the extra entries of a full copy, each checked against its sum.
+func Extra(ra io.ReaderAt, size int64) (map[string][]byte, error) {
+	m, err := ReadManifest(ra, size)
+	if err != nil {
+		return nil, err
+	}
+	zr, _ := open(ra, size)
+	out := map[string][]byte{}
+	var total int64
+	for _, f := range zr.File {
+		if !extraName(f.Name) {
+			continue
+		}
+		b, err := readEntry(f, maxFile)
+		if err != nil {
+			return nil, fmt.Errorf("%q: %w", f.Name, err)
+		}
+		if total += int64(len(b)); total > maxSets {
+			return nil, errors.New("the backup holds too much to read")
+		}
+		if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != m.Sums[f.Name] {
+			return nil, fmt.Errorf("%q is damaged or was edited", f.Name)
+		}
+		out[f.Name] = b
+	}
+	return out, nil
 }
 
 func readEntry(f *zip.File, limit int64) ([]byte, error) {
