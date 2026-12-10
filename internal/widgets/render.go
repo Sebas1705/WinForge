@@ -30,9 +30,11 @@ type View struct {
 
 // Sanitize removes what Rainmeter would read as syntax and cuts the text to max characters.
 func Sanitize(s string, max int) string {
+	// Rainmeter expands %NAME%, which needs two percent signs: a lone one is just text.
+	variables := strings.Count(s, "%") > 1
 	s = strings.Map(func(r rune) rune {
 		switch {
-		case strings.ContainsRune(`[]#%"`, r):
+		case strings.ContainsRune(`[]#"`, r) || r == '%' && variables:
 			return -1
 		case unicode.IsControl(r) || r == '\u2028' || r == '\u2029':
 			return ' '

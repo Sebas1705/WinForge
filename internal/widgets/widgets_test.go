@@ -69,6 +69,12 @@ func TestHostileTextIsInert(t *testing.T) {
 	}
 }
 
+func TestALonePercentSignStays(t *testing.T) {
+	if Sanitize("96% used", 20) != "96% used" || Sanitize("%TEMP%", 20) != "TEMP" {
+		t.Error("percent signs")
+	}
+}
+
 func TestOpenTarget(t *testing.T) {
 	dir := t.TempDir()
 	if openTarget(dir) != dir || openTarget("https://github.com/a/b") == "" {
