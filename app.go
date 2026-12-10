@@ -467,13 +467,16 @@ func (a *App) DeleteProfile(id string) error {
 
 // ProfileFromPC builds a profile out of the catalog apps installed right now.
 func (a *App) ProfileFromPC(id, name string, pinVersions bool) catalog.Profile {
+	cards := a.widgetsForProfile() // reads files: not under the lock
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	versions := make(map[string]string, len(a.installed))
 	for appID, i := range a.installed {
 		versions[appID] = i.Version
 	}
-	return profile.FromInstalled(id, name, versions, pinVersions)
+	p := profile.FromInstalled(id, name, versions, pinVersions)
+	p.Widgets = cards
+	return p
 }
 
 // ExportProfile asks where to save and writes the shareable profile file.

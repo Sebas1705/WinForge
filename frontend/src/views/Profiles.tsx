@@ -14,6 +14,7 @@ import {profileApps, profileTally} from "../lib/tally";
 import {withApps} from "../lib/drift";
 import {clearPageState, usePageState} from "../lib/pageState";
 import {DriftPanel} from "./profiles/DriftPanel";
+import {ProfileWidgets} from "./profiles/ProfileWidgets";
 import {CompareView} from "./profiles/CompareView";
 import {KitCreate, KitInstall} from "./profiles/OfflineKit";
 
@@ -180,6 +181,8 @@ function ProfileDetail(p: {
                     )}
                 </div>
             </div>
+
+            <ProfileWidgets key={current.id} profile={current} say={p.say} onChanged={p.onRefresh}/>
 
             <TaskViewer kind="profiles"/>
             {kitCreate && <KitCreate profileName={text.name} appIds={current.resolved} say={p.say} onClose={() => { clearPageState("kit:create:"); setKitCreate(false); }} onOpenKit={p.onOpenKit}/>}

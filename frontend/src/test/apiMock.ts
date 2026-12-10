@@ -31,7 +31,7 @@ export const api = {
     RestartAsAdmin: vi.fn(), OpenURL: vi.fn(), CheckUpdate: vi.fn(), InstallUpdate: vi.fn(), Upgrades: vi.fn(), PlanUpgrades: vi.fn(),
     ApplyUpgrades: vi.fn(), IgnoreUpdate: vi.fn(), ProfilesFolder: vi.fn(), SetProfilesFolder: vi.fn(), ResetProfilesFolder: vi.fn(), StopIgnoringUpdate: vi.fn(), HealthScan: vi.fn(), HealthUpdates: vi.fn(), HealthHistory: vi.fn(), HealthHistoryClear: vi.fn(), Battery: vi.fn(), EOLReport: vi.fn(), SaveTextFile: vi.fn(), OpenLink: vi.fn(),
     ResumePending: vi.fn(), PlanPending: vi.fn(), DiscardPending: vi.fn(), PlanUninstall: vi.fn(), ApplyUninstall: vi.fn(),
-    InstallWinget: vi.fn(), ShareCode: vi.fn(), ImportCode: vi.fn(), BackupSets: vi.fn(), PickFolder: vi.fn(), WidgetsState: vi.fn(), WidgetsSave: vi.fn(), WidgetsKeepPositions: vi.fn(), WidgetsExport: vi.fn(), WidgetsPreviewImport: vi.fn(), WidgetsImport: vi.fn(), CreateBackup: vi.fn(),
+    InstallWinget: vi.fn(), ShareCode: vi.fn(), ImportCode: vi.fn(), BackupSets: vi.fn(), PickFolder: vi.fn(), WidgetsState: vi.fn(), WidgetsSave: vi.fn(), WidgetsKeepPositions: vi.fn(), WidgetsExport: vi.fn(), WidgetsPreviewImport: vi.fn(), WidgetsImport: vi.fn(), WidgetsToProfile: vi.fn(), WidgetsPreviewProfile: vi.fn(), CreateBackup: vi.fn(),
     PickBackup: vi.fn(), RestoreSettings: vi.fn(), RestoreFolders: vi.fn(), Emulation: vi.fn(), PatchROM: vi.fn(),
     PlanRepairs: vi.fn(), ApplyRepairs: vi.fn(), RestartPC: vi.fn(), CancelRestart: vi.fn(),
     GamesState: vi.fn(), SetGamesRoot: vi.fn(), InstallGame: vi.fn(), RemoveGame: vi.fn(), PlayGame: vi.fn(), OpenGameFolder: vi.fn(),

@@ -309,6 +309,10 @@ export function WidgetsKeepPositions():Promise<void>;
 
 export function WidgetsPreviewImport():Promise<main.WidgetsImport>;
 
+export function WidgetsPreviewProfile(arg1:string):Promise<main.WidgetsImport>;
+
 export function WidgetsSave(arg1:widgets.Config):Promise<void>;
 
 export function WidgetsState():Promise<main.WidgetsState>;
+
+export function WidgetsToProfile(arg1:string,arg2:boolean):Promise<boolean>;

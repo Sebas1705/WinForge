@@ -578,10 +578,18 @@ export function WidgetsPreviewImport() {
   return window['go']['main']['App']['WidgetsPreviewImport']();
 }
 
+export function WidgetsPreviewProfile(arg1) {
+  return window['go']['main']['App']['WidgetsPreviewProfile'](arg1);
+}
+
 export function WidgetsSave(arg1) {
   return window['go']['main']['App']['WidgetsSave'](arg1);
 }
 
 export function WidgetsState() {
   return window['go']['main']['App']['WidgetsState']();
+}
+
+export function WidgetsToProfile(arg1, arg2) {
+  return window['go']['main']['App']['WidgetsToProfile'](arg1, arg2);
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -30,6 +31,7 @@ type WidgetsImport struct {
 	File    string   `json:"file"` // empty when the dialog was cancelled
 	Cards   []string `json:"cards"`
 	Missing []string `json:"missing"` // folders and drives that are not on this PC
+	Folders []string `json:"folders"` // folders the cards would read
 }
 
 var widgetsMu sync.Mutex
@@ -83,6 +85,15 @@ func (a *App) WidgetsState() (WidgetsState, error) {
 func (a *App) WidgetsSave(cfg widgets.Config) error {
 	widgetsMu.Lock()
 	defer widgetsMu.Unlock()
+	// The page may show where a card was before it was dragged. A file or a profile that is
+	// applied says where the cards go, so this is only for the page.
+	if dir, err := a.widgetsDir(); err == nil {
+		if r, err := widgets.FindRainmeter(); err == nil {
+			if previous, err := widgets.Load(dir); err == nil {
+				r.KeepDragged(previous, &cfg)
+			}
+		}
+	}
 	return a.applyWidgets(cfg)
 }
 
@@ -160,7 +171,7 @@ func (a *App) WidgetsExport() (bool, error) {
 
 // WidgetsPreviewImport reads a file the person chooses and says what importing it would do.
 func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
-	result := WidgetsImport{Cards: []string{}, Missing: []string{}}
+	result := WidgetsImport{Cards: []string{}, Missing: []string{}, Folders: []string{}}
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Filters: []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}},
 	})
@@ -180,6 +191,12 @@ func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
 	if err != nil {
 		return result, err
 	}
+	return a.stageWidgets(cfg, path), nil
+}
+
+// stageWidgets holds settings until the person confirms them, and says what applying them would do.
+func (a *App) stageWidgets(cfg widgets.Config, from string) WidgetsImport {
+	result := WidgetsImport{File: from, Cards: []string{}, Missing: []string{}, Folders: []string{}}
 	var drives []string
 	if volumes, err := widgets.SystemSources().Volumes(); err == nil {
 		for _, v := range volumes {
@@ -190,13 +207,66 @@ func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
 	for _, id := range widgets.IDs {
 		if cfg.Cards[id].On {
 			result.Cards = append(result.Cards, id)
+			result.Folders = append(result.Folders, cfg.Cards[id].Folders...)
 		}
 	}
-	result.File = path
 	widgetsMu.Lock()
 	defer widgetsMu.Unlock()
 	a.widgetsPending = &cfg
-	return result, nil
+	return result
+}
+
+// widgetsForProfile is the settings to keep in a profile of this PC; nil while no card is on.
+func (a *App) widgetsForProfile() *widgets.Config {
+	widgetsMu.Lock()
+	defer widgetsMu.Unlock()
+	dir, err := a.widgetsDir()
+	if err != nil {
+		return nil
+	}
+	cfg, err := widgets.Load(dir)
+	if err != nil || !cfg.AnyOn() {
+		return nil
+	}
+	if r, err := widgets.FindRainmeter(); err == nil {
+		r.KeepPositions(&cfg) // where the cards are now
+	}
+	return &cfg
+}
+
+// WidgetsToProfile puts this PC's widget settings into one of the person's profiles, or removes
+// them from it. False means there was nothing to put in: no card is on.
+func (a *App) WidgetsToProfile(id string, include bool) (bool, error) {
+	store := a.profileStore()
+	if store == nil {
+		return false, errStorageUnavailable
+	}
+	var cards *widgets.Config
+	if include {
+		if cards = a.widgetsForProfile(); cards == nil {
+			return false, nil
+		}
+	}
+	err := store.SetWidgets(id, cards)
+	return err == nil, err
+}
+
+// WidgetsPreviewProfile stages the widgets a profile carries; WidgetsImport applies them.
+func (a *App) WidgetsPreviewProfile(id string) (WidgetsImport, error) {
+	store := a.profileStore()
+	if store == nil {
+		return WidgetsImport{}, errStorageUnavailable
+	}
+	all, err := store.List(a.cat)
+	if err != nil {
+		return WidgetsImport{}, err
+	}
+	for _, p := range all {
+		if p.ID == id && p.Widgets != nil {
+			return a.stageWidgets(*p.Widgets, p.Name), nil
+		}
+	}
+	return WidgetsImport{}, errors.New("that profile has no widgets")
 }
 
 // dropMissing removes folders that do not exist here and lists them with the missing drives.
@@ -207,8 +277,10 @@ func dropMissing(cfg widgets.Config, drives []string, stat func(string) (fs.File
 		card := cfg.Cards[id]
 		kept := []string{}
 		for _, folder := range card.Folders {
-			network := strings.HasPrefix(folder, `\\`) || strings.HasPrefix(folder, "//")
-			if !network && filepath.IsAbs(folder) {
+			// Only this PC's own drives are looked at: asking about a share, mapped or not, would
+			// reach another machine before the person has said yes.
+			local := slices.ContainsFunc(drives, func(d string) bool { return strings.EqualFold(d, filepath.VolumeName(folder)) })
+			if local && filepath.IsAbs(folder) {
 				if info, err := stat(folder); err == nil && info.IsDir() {
 					kept = append(kept, folder)
 					continue
@@ -243,7 +315,8 @@ func (a *App) WidgetsImport() error {
 		return err
 	}
 	previous, err := os.ReadFile(filepath.Join(dir, "widgets.json"))
-	if err == nil {
+	had := err == nil
+	if had {
 		if err := os.WriteFile(filepath.Join(dir, "widgets.previous.json"), previous, 0o600); err != nil {
 			return err
 		}
@@ -252,6 +325,10 @@ func (a *App) WidgetsImport() error {
 	}
 	cfg := *a.widgetsPending
 	if err := a.applyWidgets(cfg); err != nil {
+		// Put the old settings back, so that trying again does not copy the new ones over the copy.
+		if had {
+			err = errors.Join(err, os.WriteFile(filepath.Join(dir, "widgets.json"), previous, 0o600))
+		}
 		return err
 	}
 	a.widgetsPending = nil

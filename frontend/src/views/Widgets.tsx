@@ -1,8 +1,8 @@
-import {useEffect, useState, type ChangeEvent} from "react";
+import {useEffect, useRef, useState, type ChangeEvent} from "react";
 import {api} from "../api";
 import {resolveLang, t} from "../lib/i18n";
 import * as prefs from "../lib/settings";
-import {cardIds, type CardId, type WidgetCard, type WidgetsImport, type WidgetsState} from "../lib/widgets";
+import {cardIds, monitorSections, type CardId, type WidgetCard, type WidgetsImport, type WidgetsState} from "../lib/widgets";
 import "../hub.css";
 
 const scales = [0.8, 1, 1.2, 1.5, 2];
@@ -14,6 +14,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+
+    // The summary is below the fold: focusing its button brings it into view.
+    const applyImport = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (preview && !busy) applyImport.current?.focus(); }, [preview, busy]);
 
     async function reload() {
         const next = await api.WidgetsState();
@@ -40,15 +44,31 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
     const change = (id: CardId, part: Partial<WidgetCard>) =>
         setDraft((cards) => ({...cards, [id]: {...cards[id], ...part}}));
 
+    // A field remounts when the saved value changes, so it shows what was stored.
+    const saved = (id: CardId, key: "x" | "y" | "warnAt" | "criticalAt" | "include" | "exclude") =>
+        `${id}-${key}-${String(state?.config.cards[id]?.[key])}`;
+
     // Number fields keep what is being typed ("-", an empty box) and report only whole numbers.
     const numberField = (id: CardId, key: "x" | "y" | "warnAt" | "criticalAt", part: Partial<WidgetCard> = {}) => ({
         type: "number" as const,
-        key: `${id}-${key}-${state?.config.cards[id]?.[key]}`,
         defaultValue: draft[id][key],
         onChange: (e: ChangeEvent<HTMLInputElement>) => {
             if (e.target.value !== "") change(id, {...part, [key]: Math.round(Number(e.target.value))});
         },
     });
+
+    // A comma or space separated list, kept as typed and reported as names.
+    const listField = (id: CardId, key: "include" | "exclude") => ({
+        type: "text" as const,
+        defaultValue: (draft[id][key] ?? []).join(", "),
+        onChange: (e: ChangeEvent<HTMLInputElement>) => change(id, {[key]: e.target.value.split(/[\s,]+/).filter(Boolean)}),
+    });
+    const check = (checked: boolean, label: string, onChange: (on: boolean) => void) => (
+        <label key={label} className="hub-setup-actions">
+            <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}/>
+            {label}
+        </label>
+    );
 
     const save = () => run(async () => {
         if (!state) return;
@@ -90,11 +110,11 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                                         <option key={s} value={s}>{Math.round(s * 100)}%</option>)}
                                 </select>
                             </label>
-                            <label>{t("widgets.rows")}{" "}
+                            {id !== "monitor" && <label>{t("widgets.rows")}{" "}
                                 <select value={card.rows} onChange={(e) => change(id, {rows: Number(e.target.value)})}>
                                     {Array.from({length: 12}, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
                                 </select>
-                            </label>
+                            </label>}
                             <label>{t("widgets.colour")}{" "}
                                 <input type="color" value={card.accent} onChange={(e) => change(id, {accent: e.target.value})}/>
                             </label>
@@ -105,10 +125,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                         </div>
                         <div className="hub-setup-actions">
                             <label>{t("widgets.x")}{" "}
-                                <input {...numberField(id, "x", {placed: true})}/>
+                                <input key={saved(id, "x")} {...numberField(id, "x", {placed: true})}/>
                             </label>
                             <label>{t("widgets.y")}{" "}
-                                <input {...numberField(id, "y", {placed: true})}/>
+                                <input key={saved(id, "y")} {...numberField(id, "y", {placed: true})}/>
                             </label>
                         </div>
                         {id === "disks" && <>
@@ -131,12 +151,38 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                             </fieldset>
                             <div className="hub-setup-actions">
                                 <label>{t("widgets.warnAt")}{" "}
-                                    <input {...numberField(id, "warnAt")} min={1} max={100}/>
+                                    <input key={saved(id, "warnAt")} {...numberField(id, "warnAt")} min={1} max={100}/>
                                 </label>
                                 <label>{t("widgets.criticalAt")}{" "}
-                                    <input {...numberField(id, "criticalAt")} min={1} max={100}/>
+                                    <input key={saved(id, "criticalAt")} {...numberField(id, "criticalAt")} min={1} max={100}/>
                                 </label>
                             </div>
+                        </>}
+                        {(id === "github" || id === "reviews") && <div className="hub-setup-actions">
+                            <label>{t("widgets.include")}{" "}<input key={saved(id, "include")} {...listField(id, "include")}/></label>
+                            <label>{t("widgets.exclude")}{" "}<input key={saved(id, "exclude")} {...listField(id, "exclude")}/></label>
+                        </div>}
+                        {id === "runners" && <div className="hub-setup-actions">
+                            <label>{t("widgets.filter")}{" "}
+                                <input type="text" maxLength={64} value={card.filter} onChange={(e) => change(id, {filter: e.target.value})}/>
+                            </label>
+                        </div>}
+                        {id === "docker" && <div className="hub-setup-actions">
+                            {check(!card.hideUsage, t("widgets.usage"), (on) => change(id, {hideUsage: !on}))}
+                        </div>}
+                        {id === "ai" && <div className="hub-setup-actions">
+                            {check(!card.hideOllama, "Ollama", (on) => change(id, {hideOllama: !on}))}
+                            {check(!card.hideClaude, t("widgets.claude"), (on) => change(id, {hideClaude: !on}))}
+                        </div>}
+                        {id === "monitor" && <>
+                            <div className="hub-setup-actions">
+                                {monitorSections.map((section) => {
+                                    const hidden = card.hidden ?? [];
+                                    return check(!hidden.includes(section), t(`widgets.section.${section}`), (on) =>
+                                        change(id, {hidden: on ? hidden.filter((h) => h !== section) : [...hidden, section]}));
+                                })}
+                            </div>
+                            <p className="muted">{t("widgets.monitorNote")}</p>
                         </>}
                         {id === "projects" && <>
                             <ul>
@@ -168,7 +214,13 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                 <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{t("widgets.save")}</button>
                 <button type="button" disabled={busy || !state.installed} onClick={() => void run(async () => {
                     await api.WidgetsKeepPositions();
-                    await reload();
+                    // Only the positions are taken: the rest of what is being edited stays.
+                    const next = await api.WidgetsState();
+                    setState(next);
+                    setDraft((cards) => Object.fromEntries(Object.entries(cards).map(([id, card]) => {
+                        const kept = next.config.cards[id];
+                        return [id, kept ? {...card, x: kept.x, y: kept.y, placed: kept.placed} : card];
+                    })));
                     return t("widgets.kept");
                 })}>{t("widgets.keepPositions")}</button>
                 <button type="button" disabled={busy} onClick={() => void run(async () => {
@@ -185,9 +237,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                 <legend>{t("widgets.importTitle")}</legend>
                 <p>{preview.file}</p>
                 <p>{t("widgets.importCards", {cards: preview.cards.map((c) => t(`widgets.${c as CardId}`)).join(", ") || "—"})}</p>
+                {(preview.folders?.length ?? 0) > 0 && <p>{t("widgets.importFolders", {items: preview.folders!.join(", ")})}</p>}
                 {preview.missing.length > 0 && <p>{t("widgets.importMissing", {items: preview.missing.join(", ")})}</p>}
                 <div className="hub-setup-actions">
-                    <button type="button" className="primary" onClick={() => void run(async () => {
+                    <button ref={applyImport} type="button" className="primary" onClick={() => void run(async () => {
                         await api.WidgetsImport();
                         setPreview(null);
                         await reload();

@@ -65,7 +65,8 @@
 @media (prefers-reduced-motion: reduce) {
     .hub button, .hub-setup button { transition: none; }
 }
-.hub-setup { padding: clamp(12px, 3vw, 34px); overflow-wrap: anywhere; }
+/* main hides overflow, so each page scrolls itself. */
+.hub-setup { flex: 1; min-height: 0; overflow: auto; padding: clamp(12px, 3vw, 34px); overflow-wrap: anywhere; }
 .hub-setup form, .hub-setup-window { max-width: 68ch; margin-bottom: 20px; }
 .hub-setup fieldset {
     min-width: 0;

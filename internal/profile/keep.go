@@ -2,12 +2,14 @@ package profile
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/Sebas1705/WinForge/internal/catalog"
+	"github.com/Sebas1705/WinForge/internal/widgets"
 )
 
 // SaveKeeping saves a profile without losing what this PC cannot show. List drops the app and recipe
@@ -29,8 +31,21 @@ func (s *Store) SaveKeeping(p catalog.Profile, cat *catalog.Catalog) error {
 			}
 		}
 		p.Apps, p.Recipes = apps, recipes
+		if p.Widgets == nil {
+			p.Widgets = old.Widgets // an edit of the apps keeps the cards
+		}
 	}
 	return s.Save(p)
+}
+
+// SetWidgets puts the desktop cards into a stored profile, or takes them out with nil.
+func (s *Store) SetWidgets(id string, cards *widgets.Config) error {
+	p := s.stored(id)
+	if p == nil {
+		return fmt.Errorf("no profile %q", id)
+	}
+	p.Widgets = cards
+	return s.Save(*p)
 }
 
 // stored is the profile with this id as it is on disk, with nothing dropped: from the same file List

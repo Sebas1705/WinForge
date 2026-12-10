@@ -89,7 +89,7 @@ func TestOpenTarget(t *testing.T) {
 
 func TestSkinUsesTheCardsChoices(t *testing.T) {
 	skin := decode(t, Skin(Card{Scale: 2, Accent: "#102030", Rows: 3, Title: "Mine"}, View{Title: "Storage"}))
-	for _, want := range []string{"Text=Mine", "Fill Color 16,32,48,255", "[Name3]", "Rows=3", "Rectangle 0,0,560,"} {
+	for _, want := range []string{"Text=MINE  ·  LIVE", "Fill Color 16,32,48,255", "[Name3]", "Rows=3", "Rectangle 0,0,441.6,"} {
 		if !strings.Contains(skin, want) {
 			t.Errorf("missing %q", want)
 		}

@@ -2,6 +2,8 @@
 // and loads and validates the embedded catalog.
 package catalog
 
+import "github.com/Sebas1705/WinForge/internal/widgets"
+
 // Trust says where an installer ultimately comes from. The catalog only
 // accepts sources a person could reasonably have downloaded by hand.
 type Trust string
@@ -86,6 +88,8 @@ type Profile struct {
 	Extends     []string     `yaml:"extends,omitempty" json:"extends,omitempty"`
 	Apps        []ProfileApp `yaml:"apps,omitempty" json:"apps,omitempty"`
 	Recipes     []string     `yaml:"recipes,omitempty" json:"recipes,omitempty"`
+	// Widgets are the desktop cards this PC profile carries. Only the person's own profiles have them.
+	Widgets *widgets.Config `yaml:"-" json:"widgets,omitempty"`
 }
 
 // Recipe is a vetted post-install step. Recipes live only in the embedded

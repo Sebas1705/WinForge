@@ -246,6 +246,8 @@ export const api = Go as unknown as {
     WidgetsExport(): Promise<boolean>;
     WidgetsPreviewImport(): Promise<WidgetsImport>;
     WidgetsImport(): Promise<void>;
+    WidgetsToProfile(id: string, include: boolean): Promise<boolean>;
+    WidgetsPreviewProfile(id: string): Promise<WidgetsImport>;
     CreateBackup(req: BackupRequest): Promise<BackupResult>;
     PickBackup(): Promise<BackupPreview | null>;
     RestoreSettings(ids: string[]): Promise<RestoreResult>;

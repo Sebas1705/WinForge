@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 )
@@ -21,7 +23,8 @@ var ErrNoRainmeter = errors.New("Rainmeter is not installed")
 // root is the only skins folder WinForge writes into.
 const root = "WinForge"
 
-var folders = map[string]string{"disks": "Disks", "projects": "Projects"}
+var folders = map[string]string{"github": "GitHub", "reviews": "Reviews", "projects": "Projects", "disks": "Disks",
+	"runners": "Runners", "docker": "Docker", "ai": "AI", "monitor": "Monitor"}
 
 // Rainmeter drives an installed Rainmeter.
 type Rainmeter struct {
@@ -82,6 +85,11 @@ func readIni(path string) string {
 	if err != nil {
 		return ""
 	}
+	return decodeText(data)
+}
+
+// decodeText reads the encodings Rainmeter writes its files in.
+func decodeText(data []byte) string {
 	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) {
 		units := make([]uint16, (len(data)-2)/2)
 		for i := range units {
@@ -132,12 +140,14 @@ func (r Rainmeter) WriteData(id string, view View) error {
 func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) error {
 	cfg = cfg.Normalized()
 	if cfg.AnyOn() {
+		// Reading is the slow part and the cards do not depend on each other.
+		views := collectAll(cfg, collect)
 		for _, id := range IDs {
 			card := cfg.Cards[id]
 			if !card.On {
 				continue
 			}
-			view := collect(id, card)
+			view := views[id]
 			if err := errors.Join(
 				r.WriteData(id, view),
 				writeFile(filepath.Join(r.dir(id), "card.lua"), utf16File(script)),
@@ -180,7 +190,7 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 			return err
 		}
 		if !card.Placed && errors.Is(seenErr, os.ErrNotExist) {
-			card.Placed, card.X, card.Y = true, 40+i*int(300*card.Scale), 40
+			card.Placed, card.X, card.Y = true, 40+(i%4)*300, 40+(i/4)*380
 		}
 		if card.Placed {
 			if err := r.Bang("!Move", strconv.Itoa(card.X), strconv.Itoa(card.Y), config); err != nil {
@@ -189,6 +199,73 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 		}
 	}
 	return nil
+}
+
+// collectAll reads every card that is on, all at once.
+func collectAll(cfg Config, collect func(id string, card Card) View) map[string]View {
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	views := map[string]View{}
+	for _, id := range IDs {
+		if card := cfg.Cards[id]; card.On {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				view := collect(id, card)
+				mu.Lock()
+				defer mu.Unlock()
+				views[id] = view
+			}()
+		}
+	}
+	wg.Wait()
+	return views
+}
+
+// Redraw rewrites a card already applied whose drawing changed: more drives, a sensor that
+// appeared, or a newer WinForge. Only then is the card reloaded.
+func (r Rainmeter) Redraw(id string, card Card, view View) error {
+	files := map[string][]byte{folders[id] + ".ini": Skin(card, view), "card.lua": utf16File(script)}
+	changed := false
+	for name, data := range files {
+		path := filepath.Join(r.dir(id), name)
+		old, err := os.ReadFile(path)
+		if err != nil {
+			return nil // never applied: the page does that
+		}
+		if bytes.Equal(unscrolled(old), unscrolled(data)) {
+			continue
+		}
+		if err := writeFile(path, data); err != nil {
+			return err
+		}
+		changed = true
+	}
+	if !changed || r.Running == nil || !r.Running() {
+		return nil
+	}
+	return r.Bang("!Refresh", root+`\`+folders[id])
+}
+
+// A card writes how far each list is scrolled into its own skin; that is not a change of drawing.
+var scrollOffset = regexp.MustCompile(`(?m)^(M?Off)=\d+`)
+
+func unscrolled(data []byte) []byte {
+	return scrollOffset.ReplaceAll([]byte(decodeText(data)), []byte("$1=0"))
+}
+
+// KeepDragged takes over where each card was dragged to, unless the new settings move it.
+func (r Rainmeter) KeepDragged(previous Config, next *Config) {
+	moved := previous.Normalized() // its own map: previous stays as it was
+	r.KeepPositions(&moved)
+	for _, id := range IDs {
+		old, card := previous.Cards[id], next.Cards[id]
+		if !old.On || !card.On || card.X != old.X || card.Y != old.Y {
+			continue
+		}
+		card.X, card.Y, card.Placed = moved.Cards[id].X, moved.Cards[id].Y, moved.Cards[id].Placed
+		next.Cards[id] = card
+	}
 }
 
 // KeepPositions copies where each card is now, as the card itself recorded it.

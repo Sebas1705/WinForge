@@ -16,18 +16,24 @@ const (
 	fileName    = "widgets.json"
 	version     = 1
 	maxFile     = 1 << 20
-	maxList     = 20 // items a card can scroll through
+	maxList     = 30 // items a card can scroll through
 	maxEntries  = 32 // folders or drives per card
 	defaultRows = 4
 	maxRows     = 12
 )
 
 // IDs of the cards, in the order the interface lists them.
-var IDs = []string{"disks", "projects"}
+var IDs = []string{"github", "reviews", "projects", "disks", "runners", "docker", "ai", "monitor"}
 
-var defaultAccent = map[string]string{"disks": "#f472b6", "projects": "#fb923c"}
+var defaultAccent = map[string]string{"github": "#a78bfa", "reviews": "#fbbf24", "projects": "#fb923c", "disks": "#f472b6",
+	"runners": "#4ade80", "docker": "#38bdf8", "ai": "#60a5fa", "monitor": "#c084fc"}
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// rowsOf is how many rows each card shows until the person says otherwise.
+var rowsOf = map[string]int{"github": 5, "projects": 6, "runners": 12, "docker": 6}
+
+var filterPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{0,64}$`)
 
 // Card is what the person chose for one card.
 type Card struct {
@@ -44,6 +50,13 @@ type Card struct {
 	OnlyChanged bool     `json:"onlyChanged"`
 	WarnAt      int      `json:"warnAt"`
 	CriticalAt  int      `json:"criticalAt"`
+	Include     []string `json:"include"` // GitHub owners or owner/repository; empty means all
+	Exclude     []string `json:"exclude"`
+	Filter      string   `json:"filter"` // beginning of the runner containers' names
+	HideUsage   bool     `json:"hideUsage"`
+	HideOllama  bool     `json:"hideOllama"`
+	HideClaude  bool     `json:"hideClaude"`
+	Hidden      []string `json:"hidden"` // monitor sections: cpu, gpu, ram, network
 }
 
 // Config is the whole widget configuration, and the format of an exported file.
@@ -71,10 +84,17 @@ func (c Config) Normalized() Config {
 		card.Title = Sanitize(card.Title, 30)
 		if card.Rows == 0 {
 			card.Rows = defaultRows
+			if n, ok := rowsOf[id]; ok {
+				card.Rows = n
+			}
 		}
 		card.Rows = min(max(card.Rows, 1), maxRows)
 		card.X, card.Y = clampPosition(card.X), clampPosition(card.Y)
 		card.Folders, card.Drives = cleanList(card.Folders), cleanList(card.Drives)
+		card.Include, card.Exclude, card.Hidden = cleanList(card.Include), cleanList(card.Exclude), cleanList(card.Hidden)
+		if card.Filter == "" || !filterPattern.MatchString(card.Filter) {
+			card.Filter = "runner-"
+		}
 		if card.WarnAt < 1 || card.WarnAt > 100 {
 			card.WarnAt = 85
 		}

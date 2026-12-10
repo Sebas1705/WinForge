@@ -1,3 +1,4 @@
+import type {WidgetsConfig} from "./widgets";
 // Types mirror the JSON the Go backend sends, and the pure helpers the views
 // share. Kept free of Wails imports so they can be unit-tested.
 
@@ -33,6 +34,7 @@ export interface Profile {
     extends?: string[];
     apps?: ProfileApp[];
     recipes?: string[];
+    widgets?: WidgetsConfig;
 }
 
 export interface ProfileInfo extends Profile {

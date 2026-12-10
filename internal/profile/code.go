@@ -22,6 +22,7 @@ const maxCode = 1 << 20
 // message and imported on another PC: the same JSON as an exported file,
 // compressed and made URL-safe. It carries no more than the file does.
 func EncodeCode(p catalog.Profile) (string, error) {
+	p.Widgets = nil // a code is for passing around, and widget settings hold folder paths
 	raw, err := Export(p)
 	if err != nil {
 		return "", err
