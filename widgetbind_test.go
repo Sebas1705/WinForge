@@ -20,7 +20,7 @@ func TestImportSkipsWhatThisPCDoesNotHave(t *testing.T) {
 	if !slices.Equal(got.Cards["projects"].Folders, []string{here}) {
 		t.Fatalf("folders: %v", got.Cards["projects"].Folders)
 	}
-	if !slices.Equal(missing, []string{"Q:", gone, `\\evil\share`, "relative"}) {
+	if !slices.Equal(missing, []string{gone, `\\evil\share`, "relative", "Q:"}) {
 		t.Fatalf("missing: %v", missing)
 	}
 }

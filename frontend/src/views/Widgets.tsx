@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type ChangeEvent} from "react";
 import {api} from "../api";
 import {resolveLang, t} from "../lib/i18n";
 import * as prefs from "../lib/settings";
-import {cardIds, type CardId, type WidgetCard, type WidgetsImport, type WidgetsState} from "../lib/widgets";
+import {cardIds, monitorSections, type CardId, type WidgetCard, type WidgetsImport, type WidgetsState} from "../lib/widgets";
 import "../hub.css";
 
 const scales = [0.8, 1, 1.2, 1.5, 2];
@@ -54,6 +54,20 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
         },
     });
 
+    // A comma or space separated list, kept as typed and reported as names.
+    const listField = (id: CardId, key: "include" | "exclude") => ({
+        type: "text" as const,
+        key: `${id}-${key}-${state?.config.cards[id]?.[key]?.join()}`,
+        defaultValue: (draft[id][key] ?? []).join(", "),
+        onChange: (e: ChangeEvent<HTMLInputElement>) => change(id, {[key]: e.target.value.split(/[\s,]+/).filter(Boolean)}),
+    });
+    const check = (checked: boolean, label: string, onChange: (on: boolean) => void) => (
+        <label key={label} className="hub-setup-actions">
+            <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}/>
+            {label}
+        </label>
+    );
+
     const save = () => run(async () => {
         if (!state) return;
         const language = resolveLang(prefs.load().language, navigator.language);
@@ -94,11 +108,11 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                                         <option key={s} value={s}>{Math.round(s * 100)}%</option>)}
                                 </select>
                             </label>
-                            <label>{t("widgets.rows")}{" "}
+                            {id !== "monitor" && <label>{t("widgets.rows")}{" "}
                                 <select value={card.rows} onChange={(e) => change(id, {rows: Number(e.target.value)})}>
                                     {Array.from({length: 12}, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
                                 </select>
-                            </label>
+                            </label>}
                             <label>{t("widgets.colour")}{" "}
                                 <input type="color" value={card.accent} onChange={(e) => change(id, {accent: e.target.value})}/>
                             </label>
@@ -141,6 +155,32 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                                     <input {...numberField(id, "criticalAt")} min={1} max={100}/>
                                 </label>
                             </div>
+                        </>}
+                        {(id === "github" || id === "reviews") && <div className="hub-setup-actions">
+                            <label>{t("widgets.include")}{" "}<input {...listField(id, "include")}/></label>
+                            <label>{t("widgets.exclude")}{" "}<input {...listField(id, "exclude")}/></label>
+                        </div>}
+                        {id === "runners" && <div className="hub-setup-actions">
+                            <label>{t("widgets.filter")}{" "}
+                                <input type="text" maxLength={64} value={card.filter} onChange={(e) => change(id, {filter: e.target.value})}/>
+                            </label>
+                        </div>}
+                        {id === "docker" && <div className="hub-setup-actions">
+                            {check(!card.hideUsage, t("widgets.usage"), (on) => change(id, {hideUsage: !on}))}
+                        </div>}
+                        {id === "ai" && <div className="hub-setup-actions">
+                            {check(!card.hideOllama, "Ollama", (on) => change(id, {hideOllama: !on}))}
+                            {check(!card.hideClaude, t("widgets.claude"), (on) => change(id, {hideClaude: !on}))}
+                        </div>}
+                        {id === "monitor" && <>
+                            <div className="hub-setup-actions">
+                                {monitorSections.map((section) => {
+                                    const hidden = card.hidden ?? [];
+                                    return check(!hidden.includes(section), t(`widgets.section.${section}`), (on) =>
+                                        change(id, {hidden: on ? hidden.filter((h) => h !== section) : [...hidden, section]}));
+                                })}
+                            </div>
+                            <p className="muted">{t("widgets.monitorNote")}</p>
                         </>}
                         {id === "projects" && <>
                             <ul>

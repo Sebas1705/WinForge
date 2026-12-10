@@ -24,13 +24,24 @@ type Sources struct {
 	Volumes func() ([]Volume, error)
 	Git     func(ctx context.Context, dir string, args ...string) (string, error)
 	Now     func() time.Time
+	// Run executes an installed tool (gh, docker) and returns what it printed.
+	Run func(ctx context.Context, tool string, args ...string) (string, error)
+	// Get reads a local web address.
+	Get       func(ctx context.Context, url string) ([]byte, error)
+	ClaudeDir string // where Claude Code keeps its sessions
 }
 
 var words = map[string]map[string]string{
-	"en": {"disks": "Storage", "projects": "Projects", "free": "%s free of %s", "used": "%d%% used",
+	"en": {"github": "GitHub", "reviews": "To review", "docker": "Docker", "ai": "AI", "monitor": "System",
+		"noTool": "%s is not installed", "toolFailed": "%s did not answer", "openPRs": "%d open pull requests", "waiting": "%d waiting for review",
+		"containers": "%d containers running", "reclaimable": "%s reclaimable", "claude": "Claude Code: %d today · %d this week", "noSensors": "LibreHardwareMonitor's web server is off",
+		"runners": "%d/%d online · %d busy", "disks": "Storage", "projects": "Projects", "free": "%s free of %s", "used": "%d%% used",
 		"missing": "not found", "clean": "clean", "changed": "%d changed", "summary": "%d repositories · %d with changes",
 		"noFolders": "Choose folders in WinForge", "noGit": "git is not available", "error": "ERROR", "gone": "Folder not found: %s"},
-	"es": {"disks": "Almacenamiento", "projects": "Proyectos", "free": "%s libres de %s", "used": "%d%% usado",
+	"es": {"github": "GitHub", "reviews": "Por revisar", "docker": "Docker", "ai": "IA", "monitor": "Sistema",
+		"noTool": "%s no está instalado", "toolFailed": "%s no respondió", "openPRs": "%d pull requests abiertos", "waiting": "%d esperando revisión",
+		"containers": "%d contenedores en marcha", "reclaimable": "%s recuperables", "claude": "Claude Code: %d hoy · %d esta semana", "noSensors": "El servidor web de LibreHardwareMonitor está apagado",
+		"runners": "%d/%d conectados · %d ocupados", "disks": "Almacenamiento", "projects": "Proyectos", "free": "%s libres de %s", "used": "%d%% usado",
 		"missing": "no encontrado", "clean": "limpio", "changed": "%d cambios", "summary": "%d repositorios · %d con cambios",
 		"noFolders": "Elige carpetas en WinForge", "noGit": "git no está disponible", "error": "ERROR", "gone": "No existe la carpeta: %s"},
 }
@@ -43,7 +54,12 @@ func word(lang, key string) string {
 }
 
 // Title is a card's own title.
-func Title(id, lang string) string { return word(lang, id) }
+func Title(id, lang string) string {
+	if id == "runners" {
+		return "CI runners"
+	}
+	return word(lang, id)
+}
 
 // Collect gathers what the card id shows. A problem is reported on the card itself.
 func (s Sources) Collect(ctx context.Context, id string, card Card, lang string) View {
@@ -54,13 +70,27 @@ func (s Sources) Collect(ctx context.Context, id string, card Card, lang string)
 		view, err = s.disks(card, lang)
 	case "projects":
 		view, err = s.projects(ctx, card, lang)
+	case "github":
+		view, err = s.github(ctx, card, lang)
+	case "reviews":
+		view, err = s.reviews(ctx, card, lang)
+	case "runners":
+		view, err = s.runners(ctx, card, lang)
+	case "docker":
+		view, err = s.docker(ctx, card, lang)
+	case "ai":
+		view, err = s.ai(ctx, card, lang)
+	case "monitor":
+		view, err = s.monitor(ctx, lang)
 	}
 	view.Title = Title(id, lang)
 	if err != nil {
 		view.Status, view.Summary = word(lang, "error"), err.Error()
 		return view
 	}
-	view.Status = s.Now().Format("15:04")
+	if view.Status == "" {
+		view.Status = s.Now().Format("15:04")
+	}
 	return view
 }
 

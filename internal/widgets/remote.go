@@ -1,0 +1,301 @@
+package widgets
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	green, red, amber, blue, grey = "#4ade80", "#f87171", "#fbbf24", "#60a5fa", "#6b7280"
+	maxRepos                      = 8 // each one costs a request for its checks
+)
+
+func (s Sources) ago(t time.Time) string {
+	d := s.Now().Sub(t)
+	switch {
+	case d < time.Minute:
+		return "0m"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+func (s Sources) tool(ctx context.Context, lang, tool string, args ...string) (string, error) {
+	out, err := s.Run(ctx, tool, args...)
+	if errors.Is(err, ErrNoTool) {
+		return "", fmt.Errorf(word(lang, "noTool"), tool)
+	}
+	if err != nil {
+		return "", fmt.Errorf(word(lang, "toolFailed"), tool)
+	}
+	return out, nil
+}
+
+// wanted applies the card's owners and repositories to "owner/repository".
+func wanted(card Card, repo string) bool {
+	owner, _, _ := strings.Cut(repo, "/")
+	match := func(list []string) bool {
+		return slices.ContainsFunc(list, func(e string) bool { return strings.EqualFold(e, repo) || strings.EqualFold(e, owner) })
+	}
+	return (len(card.Include) == 0 || match(card.Include)) && !match(card.Exclude)
+}
+
+type pullRequest struct {
+	Repository struct {
+		NameWithOwner string `json:"nameWithOwner"`
+	} `json:"repository"`
+	Title  string `json:"title"`
+	Number int    `json:"number"`
+	URL    string `json:"url"`
+	Author struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	IsDraft   bool      `json:"isDraft"`
+}
+
+func (s Sources) pullRequests(ctx context.Context, card Card, lang, who, fields string) ([]pullRequest, error) {
+	out, err := s.tool(ctx, lang, "gh", "search", "prs", who, "@me", "--state", "open", "--limit", "30", "--json", fields)
+	if err != nil {
+		return nil, err
+	}
+	var all []pullRequest
+	if err := json.Unmarshal([]byte(out), &all); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(p pullRequest) bool { return !wanted(card, p.Repository.NameWithOwner) }), nil
+}
+
+func (s Sources) github(ctx context.Context, card Card, lang string) (View, error) {
+	var view View
+	out, err := s.tool(ctx, lang, "gh", "api", "user/repos?sort=pushed&per_page=50&affiliation=owner,organization_member",
+		"--jq", `.[] | [.full_name, .pushed_at] | @tsv`)
+	if err != nil {
+		return view, err
+	}
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		repo, pushed, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || !wanted(card, repo) || len(view.Items) >= maxRepos {
+			continue
+		}
+		color := grey
+		var runs []struct{ Status, Conclusion string }
+		if checks, err := s.Run(ctx, "gh", "run", "list", "-R", repo, "-L", "1", "--json", "conclusion,status"); err == nil &&
+			json.Unmarshal([]byte(checks), &runs) == nil && len(runs) > 0 {
+			switch {
+			case runs[0].Status != "completed":
+				color = amber
+			case runs[0].Conclusion == "success":
+				color = green
+			default:
+				color = red
+			}
+		}
+		owner, name, _ := strings.Cut(repo, "/")
+		item := Item{Title: name, Detail: owner, Color: color, Open: "https://github.com/" + repo}
+		if t, err := time.Parse(time.RFC3339, pushed); err == nil {
+			item.Right = s.ago(t)
+		}
+		view.Items = append(view.Items, item)
+	}
+	prs, err := s.pullRequests(ctx, card, lang, "--author", "repository,title,number,url")
+	if err != nil {
+		return view, err
+	}
+	view.Summary = fmt.Sprintf(word(lang, "openPRs"), len(prs))
+	if len(prs) > 0 {
+		view.Items = append(view.Items, Item{Title: "— Pull requests —"})
+	}
+	for _, p := range prs {
+		view.Items = append(view.Items, Item{Title: p.Title, Detail: fmt.Sprintf("%s · %d", p.Repository.NameWithOwner, p.Number), Color: blue, Open: p.URL})
+	}
+	return view, nil
+}
+
+func (s Sources) reviews(ctx context.Context, card Card, lang string) (View, error) {
+	var view View
+	prs, err := s.pullRequests(ctx, card, lang, "--review-requested", "repository,title,number,author,updatedAt,isDraft,url")
+	if err != nil {
+		return view, err
+	}
+	slices.SortStableFunc(prs, func(a, b pullRequest) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	view.Summary = fmt.Sprintf(word(lang, "waiting"), len(prs))
+	for _, p := range prs {
+		detail := fmt.Sprintf("%s · %d · %s", p.Repository.NameWithOwner, p.Number, p.Author.Login)
+		color := amber
+		if p.IsDraft {
+			color = grey
+		}
+		view.Items = append(view.Items, Item{Title: p.Title, Detail: detail, Right: s.ago(p.UpdatedAt), Color: color, Open: p.URL})
+	}
+	return view, nil
+}
+
+// rows splits "a|b|c" lines.
+func rows(out string, n int) [][]string {
+	var all [][]string
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		if f := strings.Split(strings.TrimSpace(line), "|"); len(f) == n {
+			all = append(all, f)
+		}
+	}
+	return all
+}
+
+func (s Sources) runners(ctx context.Context, card Card, lang string) (View, error) {
+	var view View
+	out, err := s.tool(ctx, lang, "docker", "ps", "-a", "--filter", "name=^"+card.Filter, "--format", "{{.Names}}|{{.State}}")
+	if err != nil {
+		return view, err
+	}
+	var online, busy int
+	registered := map[string]map[string][2]string{} // repository -> runner -> status, busy
+	for _, c := range rows(out, 2) {
+		item := Item{Title: strings.TrimPrefix(c[0], card.Filter), Right: "offline", Color: red}
+		if c[1] == "running" {
+			item.Right, item.Color = "up", amber
+			// The environment also holds credentials: only these two values are read, nothing is kept or logged.
+			env, _ := s.Run(ctx, "docker", "inspect", c[0], "--format", "{{range .Config.Env}}{{println .}}{{end}}")
+			var url, name string
+			for _, line := range strings.Split(env, "\n") {
+				key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+				switch key {
+				case "REPO_URL":
+					url = value
+				case "RUNNER_NAME":
+					name = value
+				}
+			}
+			repo, ok := strings.CutPrefix(strings.TrimSuffix(url, ".git"), "https://github.com/")
+			if ok && strings.Count(repo, "/") == 1 {
+				item.Detail, item.Open = repo, "https://github.com/"+repo+"/settings/actions/runners"
+				if registered[repo] == nil {
+					registered[repo] = map[string][2]string{}
+					list, _ := s.Run(ctx, "gh", "api", "repos/"+repo+"/actions/runners", "--jq", `.runners[] | [.name, .status, (.busy|tostring)] | join("|")`)
+					for _, r := range rows(list, 3) {
+						registered[repo][r[0]] = [2]string{r[1], r[2]}
+					}
+				}
+				if r, found := registered[repo][name]; found {
+					switch {
+					case r[0] == "online" && r[1] == "true":
+						item.Right, item.Color = "busy", blue
+						busy++
+						online++
+					case r[0] == "online":
+						item.Right, item.Color = "idle", green
+						online++
+					default:
+						item.Right, item.Color = "unlinked", red
+					}
+				}
+			}
+		}
+		view.Items = append(view.Items, item)
+	}
+	view.Summary = fmt.Sprintf(word(lang, "runners"), online, len(view.Items), busy)
+	return view, nil
+}
+
+func (s Sources) docker(ctx context.Context, card Card, lang string) (View, error) {
+	var view View
+	out, err := s.tool(ctx, lang, "docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}")
+	if err != nil {
+		return view, err
+	}
+	for _, c := range rows(out, 3) {
+		used, _, _ := strings.Cut(c[2], "/")
+		view.Items = append(view.Items, Item{Title: c[0], Detail: "CPU " + c[1], Right: strings.TrimSpace(used), Color: green})
+	}
+	view.Summary = fmt.Sprintf(word(lang, "containers"), len(view.Items))
+	if card.HideUsage {
+		return view, nil
+	}
+	usage, err := s.tool(ctx, lang, "docker", "system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}")
+	if err != nil {
+		return view, err
+	}
+	// Disk usage follows the containers, which scroll.
+	var disk []Item
+	for _, u := range rows(usage, 3) {
+		disk = append(disk, Item{Title: u[0], Detail: fmt.Sprintf(word(lang, "reclaimable"), u[2]), Right: u[1], Color: blue})
+	}
+	view.Items = append(view.Items, disk...)
+	return view, nil
+}
+
+func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {
+	var view View
+	if !card.HideClaude && s.ClaudeDir != "" {
+		var today, week int
+		now := s.Now()
+		midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		_ = filepath.WalkDir(s.ClaudeDir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() {
+				if d.Name() == "subagents" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".jsonl") {
+				return nil
+			}
+			// Only the file's date is read, never its content.
+			if info, err := d.Info(); err == nil {
+				if info.ModTime().After(midnight) {
+					today++
+				}
+				if info.ModTime().After(now.AddDate(0, 0, -7)) {
+					week++
+				}
+			}
+			return nil
+		})
+		view.Summary = fmt.Sprintf(word(lang, "claude"), today, week)
+	}
+	if card.HideOllama {
+		return view, nil
+	}
+	type models struct {
+		Models []struct {
+			Name string
+			Size uint64
+		}
+	}
+	read := func(path string) (m models, err error) {
+		data, err := s.Get(ctx, "http://localhost:11434/api/"+path)
+		if err != nil {
+			return m, err
+		}
+		return m, json.Unmarshal(data, &m)
+	}
+	installed, err := read("tags")
+	if err != nil {
+		view.Items = append(view.Items, Item{Title: "Ollama", Right: "offline", Color: red})
+		return view, nil
+	}
+	running, _ := read("ps")
+	for _, m := range installed.Models {
+		item := Item{Title: m.Name, Right: size(m.Size), Color: grey}
+		for _, r := range running.Models {
+			if r.Name == m.Name {
+				item.Color = amber
+			}
+		}
+		view.Items = append(view.Items, item)
+	}
+	return view, nil
+}

@@ -4015,6 +4015,13 @@ export namespace widgets {
 	    onlyChanged: boolean;
 	    warnAt: number;
 	    criticalAt: number;
+	    include: string[];
+	    exclude: string[];
+	    filter: string;
+	    hideUsage: boolean;
+	    hideOllama: boolean;
+	    hideClaude: boolean;
+	    hidden: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Card(source);
@@ -4035,6 +4042,13 @@ export namespace widgets {
 	        this.onlyChanged = source["onlyChanged"];
 	        this.warnAt = source["warnAt"];
 	        this.criticalAt = source["criticalAt"];
+	        this.include = source["include"];
+	        this.exclude = source["exclude"];
+	        this.filter = source["filter"];
+	        this.hideUsage = source["hideUsage"];
+	        this.hideOllama = source["hideOllama"];
+	        this.hideClaude = source["hideClaude"];
+	        this.hidden = source["hidden"];
 	    }
 	}
 	export class Config {

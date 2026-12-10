@@ -9,9 +9,10 @@ import {api, resetApi} from "./apiMock";
 vi.mock("../api", async () => (await import("./apiMock")).moduleMock);
 
 const card: WidgetCard = {on: false, x: 0, y: 0, placed: false, scale: 1, accent: "#f472b6", title: "", rows: 4,
-    folders: [], drives: [], onlyChanged: false, warnAt: 85, criticalAt: 95};
+    folders: [], drives: [], onlyChanged: false, warnAt: 85, criticalAt: 95, include: null, exclude: null, filter: "runner-", hidden: null,
+    hideUsage: false, hideOllama: false, hideClaude: false};
 const state = (part: Partial<WidgetsState> = {}): WidgetsState => ({
-    config: {version: 1, language: "en", cards: {disks: card, projects: {...card, folders: ["D:\\code"]}}},
+    config: {version: 1, language: "en", cards: {disks: card, projects: {...card, folders: ["D:\\code"]}, github: card, monitor: card}},
     installed: true, drives: ["C:", "D:"], otherSkins: [], ...part,
 });
 
@@ -24,6 +25,18 @@ beforeEach(() => {
 });
 
 describe("widgets page", () => {
+    it("saves each new card's own options", async () => {
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        await user.type(await screen.findByRole("textbox", {name: "Leave out"}), "acme, me/old");
+        await user.click(screen.getByRole("checkbox", {name: "Graphics card"}));
+        await user.click(screen.getByRole("button", {name: "Save and apply"}));
+        await waitFor(() => expect(api.WidgetsSave).toHaveBeenCalled());
+        const saved = api.WidgetsSave.mock.calls[0][0].cards;
+        expect(saved.github.exclude).toEqual(["acme", "me/old"]);
+        expect(saved.monitor.hidden).toEqual(["gpu"]);
+    });
+
     it("saves what the person chose", async () => {
         const user = userEvent.setup();
         render(<Widgets onInstallRainmeter={() => {}}/>);
@@ -40,7 +53,7 @@ describe("widgets page", () => {
     it("lets a negative position be typed", async () => {
         const user = userEvent.setup();
         render(<Widgets onInstallRainmeter={() => {}}/>);
-        const [x] = await screen.findAllByRole("spinbutton", {name: "Horizontal position"});
+        const [x] = await screen.findAllByRole("spinbutton", {name: "Horizontal position"}).then((all) => [all[2]]);
         await user.clear(x);
         await user.type(x, "-1200");
         await user.click(screen.getByRole("button", {name: "Save and apply"}));
@@ -79,7 +92,7 @@ describe("widgets page", () => {
             setLang(lang);
             const {container} = render(<Widgets onInstallRainmeter={() => {}}/>);
             await screen.findByRole("button", {name: save});
-            expect(screen.getAllByLabelText(colour)).toHaveLength(2);
+            expect(screen.getAllByLabelText(colour)).toHaveLength(4);
             for (const control of container.querySelectorAll<HTMLInputElement>("input, select")) {
                 expect(control.labels?.length, control.outerHTML).toBeGreaterThan(0);
             }

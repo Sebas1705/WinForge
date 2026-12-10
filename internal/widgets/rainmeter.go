@@ -21,7 +21,8 @@ var ErrNoRainmeter = errors.New("Rainmeter is not installed")
 // root is the only skins folder WinForge writes into.
 const root = "WinForge"
 
-var folders = map[string]string{"disks": "Disks", "projects": "Projects"}
+var folders = map[string]string{"github": "GitHub", "reviews": "Reviews", "projects": "Projects", "disks": "Disks",
+	"runners": "Runners", "docker": "Docker", "ai": "AI", "monitor": "Monitor"}
 
 // Rainmeter drives an installed Rainmeter.
 type Rainmeter struct {
@@ -180,7 +181,7 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 			return err
 		}
 		if !card.Placed && errors.Is(seenErr, os.ErrNotExist) {
-			card.Placed, card.X, card.Y = true, 40+i*int(300*card.Scale), 40
+			card.Placed, card.X, card.Y = true, 40+(i%4)*300, 40+(i/4)*380
 		}
 		if card.Placed {
 			if err := r.Bang("!Move", strconv.Itoa(card.X), strconv.Itoa(card.Y), config); err != nil {

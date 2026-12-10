@@ -47,8 +47,10 @@ App Hub is a keyboard launcher for finding and opening installed apps and games.
 ## Desktop widgets
 
 The **Widgets** page puts cards on the desktop, drawn by [Rainmeter](https://www.rainmeter.net/) and fed by WinForge:
-storage and your git projects. Choose which are shown, their size, colour, title, position and content, then
-**Save and apply**. Settings can be exported and imported; the file holds folder paths, never tokens. WinForge only
+GitHub, pull requests waiting for your review, your git projects, storage, self-hosted CI runners, Docker, AI
+tools and a system monitor. Choose which are shown, their size, colour, title, position and content, then
+**Save and apply**. GitHub, review and runner cards read through your own signed-in `gh` CLI, and the monitor reads
+LibreHardwareMonitor's local web server. Claude Code activity counts session files by date and never opens them. Settings can be exported and imported; the file holds folder paths, never tokens. WinForge only
 writes inside its own `WinForge` skins folder, and stays in the background from sign-in while a card is on.
 
 ## Trust model

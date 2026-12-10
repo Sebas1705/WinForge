@@ -26,6 +26,7 @@ type View struct {
 	Status  string
 	Summary string
 	Items   []Item
+	Sensors *Sensors // set for the monitor card, whose skin reads them itself
 }
 
 // Sanitize removes what Rainmeter would read as syntax and cuts the text to max characters.
@@ -94,7 +95,7 @@ func Data(view View) []byte {
 	set("N", strconv.Itoa(n))
 	for i, item := range view.Items[:n] {
 		k := strconv.Itoa(i + 1)
-		set("T"+k, Sanitize(item.Title, 28))
+		set("T"+k, Sanitize(item.Title, 34))
 		set("D"+k, Sanitize(item.Detail, 44))
 		set("R"+k, Sanitize(item.Right, 16))
 		set("C"+k, rgb(item.Color))
@@ -105,6 +106,9 @@ func Data(view View) []byte {
 
 // Skin is the card's Rainmeter skin. Its content comes from data.inc through the Lua script.
 func Skin(card Card, view View) []byte {
+	if view.Sensors != nil {
+		return monitorSkin(card, view)
+	}
 	px := func(v float64) int { return int(v*card.Scale + 0.5) }
 	title := card.Title
 	if title == "" {
