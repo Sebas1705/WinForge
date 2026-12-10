@@ -13,7 +13,7 @@ const SET_ICON: Record<string, IconName> = {
     vscode: "code2", "vscode-insiders": "code2", vscodium: "code2", cursor: "code2", jetbrains: "code2", sublime: "code2", vim: "code2",
     git: "code", githubcli: "code", terminal: "monitor", alacritty: "monitor", wezterm: "monitor", powershell: "monitor", shell: "monitor",
     ssh: "lock", docker: "layers", wsl: "windows", cargo: "wrench", notepadpp: "list", powertoys: "wrench", flowlauncher: "search",
-    altsnap: "grid", autohotkey: "play", sharex: "monitor", obs: "play", vlc: "play", mpv: "play", winget: "download",
+    altsnap: "grid", soundswitch: "play", translucenttb: "monitor", autohotkey: "play", sharex: "monitor", obs: "play", vlc: "play", mpv: "play", winget: "download",
 };
 
 const size = (b: number) => (b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
