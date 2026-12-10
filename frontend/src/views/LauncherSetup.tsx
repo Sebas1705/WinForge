@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {api, errText} from "../api";
-import type {HubApp, HubEditView, HubEntry, HubSettings} from "../lib/hub";
+import {defaultLayout, type HubApp, type HubEditView, type HubEntry, type HubLayout, type HubSettings, type HubSize} from "../lib/hub";
 import {t, tOpt} from "../lib/i18n";
 
 const emptyEntry: HubEntry = {name: "", group: "", hidden: false};
@@ -39,6 +39,15 @@ export function LauncherSetup() {
     const groups = order ?? view?.groups.map((group) => group.name) ?? [];
     const dirty = Boolean(order || Object.keys(entries).length);
     const configBlocked = !settings || settings.problem === "config-unavailable";
+    const layout = settings?.layout ?? defaultLayout;
+    const sizes: HubSize[] = ["small", "medium", "large"];
+
+    function setLayout(change: Partial<HubLayout>) {
+        void run(async () => {
+            await api.HubSetLayout({...layout, ...change});
+            setSettings(await api.HubSettings());
+        });
+    }
     const labelGroup = (group: string) => group || t("hub.other");
 
     async function run(action: () => Promise<void>) {
@@ -123,6 +132,38 @@ export function LauncherSetup() {
                 <p id="hub-setup-hotkey-note" className="muted">{t("hub.hotkeyNote")}</p>
             </fieldset>
         </form>
+        <fieldset className="hub-setup-window" disabled={busy || configBlocked}>
+            <legend>{t("hub.window")}</legend>
+            <div className="hub-setup-actions">
+                <label>{t("hub.windowSize")}{" "}
+                    <select value={layout.window} onChange={(event) => setLayout({window: event.target.value as HubSize})}>
+                        {sizes.map((size) => <option key={size} value={size}>{t(`hub.window-${size}`)}</option>)}
+                    </select>
+                </label>
+                <label>{t("hub.iconSize")}{" "}
+                    <select value={layout.icons} onChange={(event) => setLayout({icons: event.target.value as HubSize})}>
+                        {sizes.map((size) => <option key={size} value={size}>{t(`hub.icons-${size}`)}</option>)}
+                    </select>
+                </label>
+                <label>{t("hub.columns")}{" "}
+                    <select value={layout.columns} onChange={(event) => setLayout({columns: Number(event.target.value)})}>
+                        <option value={0}>{t("hub.columnsAuto")}</option>
+                        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                </label>
+                <label className="hub-setup-actions">
+                    <input type="checkbox" checked={!layout.hideNames}
+                           onChange={(event) => setLayout({hideNames: !event.target.checked})}/>
+                    {t("hub.showNames")}
+                </label>
+                <label className="hub-setup-actions">
+                    <input type="checkbox" checked={!layout.hideFooter}
+                           onChange={(event) => setLayout({hideFooter: !event.target.checked})}/>
+                    {t("hub.showFooter")}
+                </label>
+            </div>
+            <p className="muted">{t("hub.windowNote")}</p>
+        </fieldset>
         {settings?.problem && <p role="status">{tOpt(`hub.${settings.problem}`)}</p>}
         {error && <p role="alert">{tOpt(`hub.input-${error}`) ?? tOpt(`hub.${error}`) ?? error}</p>}
         <p role="status" className={saved || busy || !view ? undefined : "sr-only"}>

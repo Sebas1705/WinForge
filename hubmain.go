@@ -112,7 +112,7 @@ func (a *App) runHubWindow(stop, ctx context.Context, show, quit <-chan struct{}
 			runtime.Quit(ctx)
 			return
 		case <-show:
-			hub.CenterWindow(hubTitle)
+			hub.PlaceWindow(hubTitle, a.HubSettings().Layout.Window)
 			runtime.WindowShow(ctx)
 			runtime.EventsEmit(ctx, "hub:show")
 			unwatch()

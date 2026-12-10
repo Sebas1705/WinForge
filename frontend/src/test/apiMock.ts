@@ -25,7 +25,7 @@ const handlers = {
 export const api = {
     Mode: vi.fn(), HubView: vi.fn(), HubRefresh: vi.fn(), HubLaunch: vi.fn(), HubIcon: vi.fn(), HubHide: vi.fn(),
     HubOpenMain: vi.fn(), HubProblem: vi.fn(), HubImportAvailable: vi.fn(), HubImport: vi.fn(),
-    HubEditView: vi.fn(), HubSettings: vi.fn(), HubSetPreferences: vi.fn(), HubSetEnabled: vi.fn(), HubSetHotkey: vi.fn(), HubSave: vi.fn(),
+    HubEditView: vi.fn(), HubSettings: vi.fn(), HubSetPreferences: vi.fn(), HubSetLayout: vi.fn(), HubSetEnabled: vi.fn(), HubSetHotkey: vi.fn(), HubSave: vi.fn(),
     GetState: vi.fn(), Plan: vi.fn(), Apply: vi.fn(), Cancel: vi.fn(), SaveProfile: vi.fn(), DeleteProfile: vi.fn(),
     ProfileFromPC: vi.fn(), ExportProfile: vi.fn(), ExportWinget: vi.fn(), ExportConfigure: vi.fn(), ProfileDrift: vi.fn(), AcceptProfileState: vi.fn(), PickProfileFile: vi.fn(), CompareFile: vi.fn(), CompareCode: vi.fn(), CompareFiles: vi.fn(), ExportScript: vi.fn(), ImportProfile: vi.fn(),
     RestartAsAdmin: vi.fn(), OpenURL: vi.fn(), CheckUpdate: vi.fn(), InstallUpdate: vi.fn(), Upgrades: vi.fn(), PlanUpgrades: vi.fn(),
@@ -67,6 +67,7 @@ export function resetApi(state: State = makeState()): void {
     });
     api.HubEditView.mockResolvedValue({groups: [], uncatalogued: [], entries: {}, problem: ""});
     api.HubSetPreferences.mockResolvedValue(undefined);
+    api.HubSetLayout.mockResolvedValue(undefined);
     api.HubSetEnabled.mockResolvedValue(undefined);
     api.HubSetHotkey.mockResolvedValue(undefined);
     api.HubSave.mockResolvedValue(undefined);

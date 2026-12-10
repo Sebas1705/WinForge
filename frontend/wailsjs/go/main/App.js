@@ -230,6 +230,10 @@ export function HubSetHotkey(arg1) {
   return window['go']['main']['App']['HubSetHotkey'](arg1);
 }
 
+export function HubSetLayout(arg1) {
+  return window['go']['main']['App']['HubSetLayout'](arg1);
+}
+
 export function HubSetPreferences(arg1, arg2) {
   return window['go']['main']['App']['HubSetPreferences'](arg1, arg2);
 }

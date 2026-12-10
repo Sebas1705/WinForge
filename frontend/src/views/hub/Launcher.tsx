@@ -1,7 +1,7 @@
-import {useCallback, useEffect, useRef, useState, type KeyboardEvent} from "react";
+import {useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent} from "react";
 import {api, on} from "../../api";
 import {AppIcon} from "../../components/AppIcon";
-import {visibleApps, type HubApp, type HubView} from "../../lib/hub";
+import {defaultLayout, gridColumns, iconPixels, visibleApps, type HubApp, type HubView} from "../../lib/hub";
 import {resolveLang, setLang, t, tOpt} from "../../lib/i18n";
 import {IconsContext, loadIcons, type IconIndex} from "../../lib/icons";
 import * as prefs from "../../lib/settings";
@@ -9,7 +9,7 @@ import "../../hub.css";
 
 const emptyView: HubView = {groups: [], uncatalogued: []};
 
-function HubAppIcon({app}: {app: HubApp}) {
+function HubAppIcon({app, size}: {app: HubApp; size: number}) {
     const [url, setUrl] = useState("");
     useEffect(() => {
         let mounted = true;
@@ -19,12 +19,13 @@ function HubAppIcon({app}: {app: HubApp}) {
 
     return url
         ? <span className="appicon hub-app-icon" aria-hidden><img src={url} alt="" decoding="async" onError={() => setUrl("")}/></span>
-        : <AppIcon id={app.catalogId} name={app.name} category="hub" size={32}/>;
+        : <AppIcon id={app.catalogId} name={app.name} category="hub" size={size}/>;
 }
 
 export default function Launcher() {
     const [settings, setSettings] = useState(prefs.DEFAULTS);
     const [view, setView] = useState<HubView | null>(null);
+    const [layout, setLayout] = useState(defaultLayout);
     const [group, setGroup] = useState(0);
     const [query, setQuery] = useState("");
     const [problem, setProblem] = useState("");
@@ -54,6 +55,7 @@ export default function Launcher() {
             if (id !== request.current) return;
             setView(next);
             setSettings(prefs.normalize(shared));
+            setLayout(shared.layout ?? defaultLayout);
             setGroup((current) => next.groups[current] ? current : 0);
             setProblem(shared.problem);
             setCanImport(available);
@@ -161,24 +163,26 @@ export default function Launcher() {
                         {apps.length ? t("hub.resultCount", {count: apps.length}) : t(!view && !error ? "hub.loading" : "hub.empty")}
                     </span>
                     {apps.length > 0 && <IconsContext.Provider value={icons}>
-                        <ul className="hub-grid">
+                        <ul className="hub-grid" style={{gridTemplateColumns: gridColumns(layout),
+                            "--hub-icon": `${iconPixels[layout.icons]}px`} as CSSProperties}>
                             {apps.map((app) => <li key={app.id}>
-                                <button type="button" onClick={() => void open(() => api.HubLaunch(app.id))}>
-                                    <HubAppIcon app={app}/>
-                                    <span>{app.name}</span>
+                                <button type="button" title={layout.hideNames ? app.name : undefined}
+                                        onClick={() => void open(() => api.HubLaunch(app.id))}>
+                                    <HubAppIcon app={app} size={iconPixels[layout.icons]}/>
+                                    <span className={layout.hideNames ? "sr-only" : undefined}>{app.name}</span>
                                 </button>
                             </li>)}
                         </ul>
                     </IconsContext.Provider>}
                 </section>
             </div>
-            <footer className="hub-footer">
+            {!layout.hideFooter && <footer className="hub-footer">
                 <button type="button" disabled={busy} onClick={() => void update(api.HubRefresh)}>{t("hub.refresh")}</button>
                 {canImport && <button type="button" disabled={busy} onClick={() => void update(api.HubImport, true)}>{t("hub.import")}</button>}
                 <button className="hub-badge" type="button" onClick={() => void open(api.HubOpenMain)}>
                     {t("hub.toCatalog", {count: uncatalogued.length})}
                 </button>
-            </footer>
+            </footer>}
         </main>
     );
 }
