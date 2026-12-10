@@ -66,7 +66,6 @@ func runHub(args []string) error {
 	var ready sync.Once
 	opts.OnDomReady = func(ctx context.Context) {
 		runtime.WindowExecJS(ctx, `
-			window.addEventListener("blur", () => window.go.main.App.HubHide());
 			window.addEventListener("keydown", (event) => {
 				if (event.key === "Escape") {
 					event.preventDefault();
@@ -103,6 +102,8 @@ func (a *App) listenHotkey(ctx context.Context, show func()) {
 }
 
 func (a *App) runHubWindow(stop, ctx context.Context, show, quit <-chan struct{}) {
+	unwatch := func() {}
+	defer func() { unwatch() }()
 	for {
 		select {
 		case <-stop.Done():
@@ -114,6 +115,10 @@ func (a *App) runHubWindow(stop, ctx context.Context, show, quit <-chan struct{}
 			hub.CenterWindow(hubTitle)
 			runtime.WindowShow(ctx)
 			runtime.EventsEmit(ctx, "hub:show")
+			unwatch()
+			watchCtx, cancel := context.WithCancel(stop)
+			unwatch = cancel
+			go hub.WatchFocus(watchCtx, hubTitle, a.HubHide)
 			go a.refreshHub()
 		}
 	}

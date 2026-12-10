@@ -1,7 +1,9 @@
 package hub
 
 import (
+	"context"
 	"os"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -16,6 +18,8 @@ var (
 	getMonitorInfo     = user32.NewProc("GetMonitorInfoW")
 	getWindowRect      = user32.NewProc("GetWindowRect")
 	setWindowPos       = user32.NewProc("SetWindowPos")
+	getForegroundWin   = user32.NewProc("GetForegroundWindow")
+	setForegroundWin   = user32.NewProc("SetForegroundWindow")
 )
 
 type rect struct{ left, top, right, bottom int32 }
@@ -25,15 +29,50 @@ func AllowForeground(pid uint32) {
 	allowForeground.Call(uintptr(pid))
 }
 
-// CenterWindow positions this process's window in the work area under the cursor.
-func CenterWindow(title string) {
+func ownWindow(title string) uintptr {
 	window, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(title))))
 	if window == 0 {
-		return
+		return 0
 	}
 	var pid uint32
 	getWindowProcessID.Call(window, uintptr(unsafe.Pointer(&pid)))
 	if pid != uint32(os.Getpid()) {
+		return 0
+	}
+	return window
+}
+
+// WatchFocus activates this process's window and calls lost once another window takes over.
+// It blocks until then or until ctx is canceled.
+func WatchFocus(ctx context.Context, title string, lost func()) {
+	window := ownWindow(title)
+	if window == 0 {
+		return
+	}
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	var watch focusWatch
+	for first := true; ; first = false {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		if first {
+			setForegroundWin.Call(window)
+		}
+		foreground, _, _ := getForegroundWin.Call()
+		if watch.lost(foreground, window) {
+			lost()
+			return
+		}
+	}
+}
+
+// CenterWindow positions this process's window in the work area under the cursor.
+func CenterWindow(title string) {
+	window := ownWindow(title)
+	if window == 0 {
 		return
 	}
 

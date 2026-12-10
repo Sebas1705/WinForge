@@ -21,3 +21,5 @@ func SendPipe(string, string) error                                { return ErrP
 func StopResident() error                                          { return ErrPipeUnavailable }
 func CenterWindow(string)                                          {}
 func AllowForeground(uint32)                                       {}
+
+func WatchFocus(context.Context, string, func()) {}
