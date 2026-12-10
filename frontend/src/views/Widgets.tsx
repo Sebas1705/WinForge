@@ -44,10 +44,13 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
     const change = (id: CardId, part: Partial<WidgetCard>) =>
         setDraft((cards) => ({...cards, [id]: {...cards[id], ...part}}));
 
+    // A field remounts when the saved value changes, so it shows what was stored.
+    const saved = (id: CardId, key: "x" | "y" | "warnAt" | "criticalAt" | "include" | "exclude") =>
+        `${id}-${key}-${String(state?.config.cards[id]?.[key])}`;
+
     // Number fields keep what is being typed ("-", an empty box) and report only whole numbers.
     const numberField = (id: CardId, key: "x" | "y" | "warnAt" | "criticalAt", part: Partial<WidgetCard> = {}) => ({
         type: "number" as const,
-        key: `${id}-${key}-${state?.config.cards[id]?.[key]}`,
         defaultValue: draft[id][key],
         onChange: (e: ChangeEvent<HTMLInputElement>) => {
             if (e.target.value !== "") change(id, {...part, [key]: Math.round(Number(e.target.value))});
@@ -57,7 +60,6 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
     // A comma or space separated list, kept as typed and reported as names.
     const listField = (id: CardId, key: "include" | "exclude") => ({
         type: "text" as const,
-        key: `${id}-${key}-${state?.config.cards[id]?.[key]?.join()}`,
         defaultValue: (draft[id][key] ?? []).join(", "),
         onChange: (e: ChangeEvent<HTMLInputElement>) => change(id, {[key]: e.target.value.split(/[\s,]+/).filter(Boolean)}),
     });
@@ -123,10 +125,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                         </div>
                         <div className="hub-setup-actions">
                             <label>{t("widgets.x")}{" "}
-                                <input {...numberField(id, "x", {placed: true})}/>
+                                <input key={saved(id, "x")} {...numberField(id, "x", {placed: true})}/>
                             </label>
                             <label>{t("widgets.y")}{" "}
-                                <input {...numberField(id, "y", {placed: true})}/>
+                                <input key={saved(id, "y")} {...numberField(id, "y", {placed: true})}/>
                             </label>
                         </div>
                         {id === "disks" && <>
@@ -149,16 +151,16 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                             </fieldset>
                             <div className="hub-setup-actions">
                                 <label>{t("widgets.warnAt")}{" "}
-                                    <input {...numberField(id, "warnAt")} min={1} max={100}/>
+                                    <input key={saved(id, "warnAt")} {...numberField(id, "warnAt")} min={1} max={100}/>
                                 </label>
                                 <label>{t("widgets.criticalAt")}{" "}
-                                    <input {...numberField(id, "criticalAt")} min={1} max={100}/>
+                                    <input key={saved(id, "criticalAt")} {...numberField(id, "criticalAt")} min={1} max={100}/>
                                 </label>
                             </div>
                         </>}
                         {(id === "github" || id === "reviews") && <div className="hub-setup-actions">
-                            <label>{t("widgets.include")}{" "}<input {...listField(id, "include")}/></label>
-                            <label>{t("widgets.exclude")}{" "}<input {...listField(id, "exclude")}/></label>
+                            <label>{t("widgets.include")}{" "}<input key={saved(id, "include")} {...listField(id, "include")}/></label>
+                            <label>{t("widgets.exclude")}{" "}<input key={saved(id, "exclude")} {...listField(id, "exclude")}/></label>
                         </div>}
                         {id === "runners" && <div className="hub-setup-actions">
                             <label>{t("widgets.filter")}{" "}
