@@ -42,7 +42,7 @@ WinForge scans the PC, shows which apps of a **curated catalog** are installed, 
 
 ## App Hub
 
-App Hub is a keyboard launcher for finding and opening installed apps and games. It is off by default. Enable it in Settings to start it at sign-in. Its default global shortcut is **Ctrl+Shift+Space**, which takes that combination away from VS Code and JetBrains IDEs while the Hub is running. You can change the shortcut in Settings. While a game or another full-screen app is in front, the Hub releases the shortcut so those keys reach that app.
+App Hub is a keyboard launcher for finding and opening installed apps and games. It is off by default. Enable it in Settings to start it at sign-in. Its default global shortcut is **Ctrl+Shift+Space**, which takes that combination away from VS Code and JetBrains IDEs while the Hub is running. You can change the shortcut in Settings.
 
 ## Trust model
 

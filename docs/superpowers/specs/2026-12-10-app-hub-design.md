@@ -63,8 +63,6 @@ groups and registers new ones with keyword rules; WinForge installs and manages 
 - The hotkey is configurable; the default is `Ctrl+Shift+Space`. If registration fails because another program holds it,
   Settings says so. As a global hotkey it takes that combination away from editors that use it (VS Code, JetBrains IDEs):
   Settings states this next to the field.
-- While a game or another full-screen app is in front the launcher releases the hotkey, so the keys reach that app (in many
-  games Ctrl+Shift+Space is walk, crouch and jump at once). A maximized window does not count as full screen.
 
 ### Inventory (new package, read-only)
 

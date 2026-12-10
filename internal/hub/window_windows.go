@@ -22,6 +22,8 @@ var (
 	setForegroundWin   = user32.NewProc("SetForegroundWindow")
 )
 
+type rect struct{ left, top, right, bottom int32 }
+
 // AllowForeground lets a process we just contacted or started activate its window.
 func AllowForeground(pid uint32) {
 	allowForeground.Call(uintptr(pid))
