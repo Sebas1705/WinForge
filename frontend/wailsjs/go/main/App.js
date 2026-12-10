@@ -182,6 +182,46 @@ export function HistoryRollbackPlan(arg1) {
   return window['go']['main']['App']['HistoryRollbackPlan'](arg1);
 }
 
+export function HubHide() {
+  return window['go']['main']['App']['HubHide']();
+}
+
+export function HubIcon(arg1) {
+  return window['go']['main']['App']['HubIcon'](arg1);
+}
+
+export function HubImport() {
+  return window['go']['main']['App']['HubImport']();
+}
+
+export function HubImportAvailable() {
+  return window['go']['main']['App']['HubImportAvailable']();
+}
+
+export function HubLaunch(arg1) {
+  return window['go']['main']['App']['HubLaunch'](arg1);
+}
+
+export function HubOpenMain() {
+  return window['go']['main']['App']['HubOpenMain']();
+}
+
+export function HubProblem() {
+  return window['go']['main']['App']['HubProblem']();
+}
+
+export function HubRefresh() {
+  return window['go']['main']['App']['HubRefresh']();
+}
+
+export function HubSave(arg1, arg2) {
+  return window['go']['main']['App']['HubSave'](arg1, arg2);
+}
+
+export function HubView() {
+  return window['go']['main']['App']['HubView']();
+}
+
 export function IgnoreUpdate(arg1, arg2, arg3) {
   return window['go']['main']['App']['IgnoreUpdate'](arg1, arg2, arg3);
 }
@@ -244,6 +284,10 @@ export function LeftoversFind(arg1) {
 
 export function LeftoversRecycle(arg1) {
   return window['go']['main']['App']['LeftoversRecycle'](arg1);
+}
+
+export function Mode() {
+  return window['go']['main']['App']['Mode']();
 }
 
 export function OpenGameFolder(arg1) {
