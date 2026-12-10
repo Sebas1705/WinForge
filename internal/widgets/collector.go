@@ -29,11 +29,15 @@ func Collect(ctx context.Context, dir string, r Rainmeter, s Sources) error {
 	return nil
 }
 
+// Right after sign-in the network and Docker are not up yet: the first readings come sooner.
+const (
+	earlyReadings = 3
+	earlyInterval = 10 * time.Second
+)
+
 // Run collects until ctx ends. The settings are read again each time, so changes apply by themselves.
 func Run(ctx context.Context, dir func() string, find func() (Rainmeter, error), s Sources, every time.Duration) {
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
-	for {
+	for reading := 1; ; reading++ {
 		if d := dir(); d != "" {
 			if r, err := find(); err == nil {
 				if err := Collect(ctx, d, r, s); err != nil {
@@ -41,10 +45,14 @@ func Run(ctx context.Context, dir func() string, find func() (Rainmeter, error),
 				}
 			}
 		}
+		wait := every
+		if reading <= earlyReadings {
+			wait = min(earlyInterval, every)
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-time.After(wait):
 		}
 	}
 }
