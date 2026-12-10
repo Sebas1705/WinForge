@@ -108,3 +108,50 @@ func TestMonitor(t *testing.T) {
 		t.Fatal(skin)
 	}
 }
+
+func TestMonitorNamesItsDevicesAndSaysWhenItIsOff(t *testing.T) {
+	s := remoteSources(nil)
+	s.Host = func() string { return "desk" }
+	s.Get = func(context.Context, string) ([]byte, error) {
+		return []byte(`{"Text":"PC","Children":[
+			{"Text":"AMD Ryzen 9 7950X 16-Core Processor","Children":[{"Text":"Load","Children":[{"Text":"CPU Total","Type":"Load","SensorId":"/amdcpu/0/load/0"}]}]},
+			{"Text":"Generic Memory","Children":[{"Text":"Data","Children":[
+				{"Text":"Memory Used","Type":"Data","Value":"30,2 GB","SensorId":"/ram/data/0"},
+				{"Text":"Memory Available","Type":"Data","Value":"32,9 GB","SensorId":"/ram/data/1"}]}]}]}`), nil
+	}
+	v := s.Collect(context.Background(), "monitor", card("monitor"), "es")
+	if v.Sensors == nil || v.Sensors.CPUName != "Ryzen 9 7950X" || v.Sensors.RAMTotal != 64 || v.Sensors.Host != "desk" {
+		t.Fatalf("%+v", v.Sensors)
+	}
+	if skin := decode(t, Skin(card("monitor"), v)); !strings.Contains(skin, "DESK  ·  LIVE") || !strings.Contains(skin, "GB usados de 64 GB") {
+		t.Fatal(skin)
+	}
+
+	s.Get = func(context.Context, string) ([]byte, error) { return nil, errors.New("refused") }
+	v = s.Collect(context.Background(), "monitor", card("monitor"), "es")
+	if skin := decode(t, Skin(card("monitor"), v)); v.Error == "" || !strings.Contains(skin, "[Error]") || strings.Contains(skin, "WebParser") {
+		t.Fatalf("%q\n%s", v.Error, skin)
+	}
+}
+
+func TestAIShowsOnlyWhatIsChosen(t *testing.T) {
+	s := remoteSources(nil)
+	s.ClaudeDir = t.TempDir()
+	s.Get = func(_ context.Context, url string) ([]byte, error) {
+		if strings.HasSuffix(url, "/ps") {
+			return []byte(`{"models":[{"name":"small","size":1}]}`), nil
+		}
+		return []byte(`{"models":[{"name":"small","size":2147483648}]}`), nil
+	}
+	c := card("ai")
+	c.HideClaude = true
+	v := s.Collect(context.Background(), "ai", c, "en")
+	if len(v.Items) != 1 || len(v.More) != 0 || v.Head != "ACTIVE" || strings.Contains(decode(t, Skin(c, v)), "[MHeading]") {
+		t.Fatalf("%+v", v)
+	}
+	c.HideClaude, c.HideOllama = false, true
+	v = s.Collect(context.Background(), "ai", c, "en")
+	if len(v.Items) != 0 || len(v.More) != 2 || v.More[0].Right != "0" || v.MoreHead != "" {
+		t.Fatalf("%+v", v)
+	}
+}
