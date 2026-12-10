@@ -25,7 +25,10 @@ export function ProfileWidgets({profile, say, onChanged}: {
         }
     };
     const store = (include: boolean) => run(async () => {
-        await api.WidgetsToProfile(profile.id, include);
+        if (!await api.WidgetsToProfile(profile.id, include)) {
+            say(t("widgets.profileNoneOn"));
+            return;
+        }
         await onChanged();
         say(t(include ? "widgets.profileSaved" : "widgets.profileRemoved"));
     });

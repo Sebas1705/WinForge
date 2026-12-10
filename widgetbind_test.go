@@ -32,7 +32,7 @@ func TestProfilesTakeAndGiveWidgets(t *testing.T) {
 	if err := a.SaveProfile(catalog.Profile{ID: "mine", Name: "Mine"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.WidgetsToProfile("mine", true); err == nil {
+	if saved, err := a.WidgetsToProfile("mine", true); saved || err != nil {
 		t.Fatal("kept widgets while none is on")
 	}
 	if _, err := a.WidgetsPreviewProfile("mine"); err == nil {
@@ -49,7 +49,7 @@ func TestProfilesTakeAndGiveWidgets(t *testing.T) {
 	if got := a.ProfileFromPC("pc", "This PC", false); got.Widgets == nil || !got.Widgets.Cards["projects"].On {
 		t.Fatalf("a profile of this PC without its widgets: %+v", got.Widgets)
 	}
-	if err := a.WidgetsToProfile("mine", true); err != nil {
+	if saved, err := a.WidgetsToProfile("mine", true); !saved || err != nil {
 		t.Fatal(err)
 	}
 	preview, err := a.WidgetsPreviewProfile("mine")
@@ -60,7 +60,7 @@ func TestProfilesTakeAndGiveWidgets(t *testing.T) {
 	if len(preview.Folders) != 0 || !slices.Equal(preview.Missing, []string{`\\evil\share`}) {
 		t.Fatalf("folders: %+v", preview)
 	}
-	if err := a.WidgetsToProfile("mine", false); err != nil {
+	if _, err := a.WidgetsToProfile("mine", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.WidgetsPreviewProfile("mine"); err == nil {

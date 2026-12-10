@@ -315,4 +315,4 @@ export function WidgetsSave(arg1:widgets.Config):Promise<void>;
 
 export function WidgetsState():Promise<main.WidgetsState>;
 
-export function WidgetsToProfile(arg1:string,arg2:boolean):Promise<void>;
+export function WidgetsToProfile(arg1:string,arg2:boolean):Promise<boolean>;

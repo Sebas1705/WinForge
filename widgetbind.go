@@ -234,19 +234,20 @@ func (a *App) widgetsForProfile() *widgets.Config {
 }
 
 // WidgetsToProfile puts this PC's widget settings into one of the person's profiles, or removes
-// them from it.
-func (a *App) WidgetsToProfile(id string, include bool) error {
+// them from it. False means there was nothing to put in: no card is on.
+func (a *App) WidgetsToProfile(id string, include bool) (bool, error) {
 	store := a.profileStore()
 	if store == nil {
-		return errStorageUnavailable
+		return false, errStorageUnavailable
 	}
 	var cards *widgets.Config
 	if include {
 		if cards = a.widgetsForProfile(); cards == nil {
-			return errors.New("turn a widget on first")
+			return false, nil
 		}
 	}
-	return store.SetWidgets(id, cards)
+	err := store.SetWidgets(id, cards)
+	return err == nil, err
 }
 
 // WidgetsPreviewProfile stages the widgets a profile carries; WidgetsImport applies them.
