@@ -27,6 +27,7 @@ const (
 	maxSets       = 64 << 20
 	// maxFolders bounds the folders a person adds themselves.
 	maxFolders    = int64(2) << 30
+	partSuffix    = ".winforge-part"
 	manifestName  = "manifest.json"
 	profileName   = "profile.json"
 	extensionsRel = "extensions.txt"
@@ -602,6 +603,12 @@ func Restore(ra io.ReaderAt, size int64, ids []string, r Roots, run Runner) (*Re
 		if total += int64(len(b)); total > maxSets {
 			return res, errors.New("the backup is too large")
 		}
+		// A link under the root could send the write, or the copy of the old
+		// file, anywhere on the PC.
+		if contained(r[root], target) != nil || contained(r[root], target+BackupSuffix) != nil {
+			res.Skipped = append(res.Skipped, f.Name)
+			continue
+		}
 		old, err := os.ReadFile(target)
 		switch {
 		case err == nil && bytes.Equal(old, b):
@@ -747,6 +754,10 @@ func RestoreFolders(ra io.ReaderAt, size int64, dest string, names []string) (*F
 				continue
 			}
 			target := filepath.Join(base, filepath.FromSlash(rel))
+			if contained(dest, target) != nil || contained(dest, target+partSuffix) != nil {
+				res.Skipped = append(res.Skipped, f.Name)
+				continue
+			}
 			if exists, same := sameFile(target, f); exists {
 				if same {
 					res.Same++
@@ -805,7 +816,7 @@ func writeEntry(f *zip.File, target, wantSum string) error {
 		return err
 	}
 	defer rc.Close()
-	tmp := target + ".winforge-part"
+	tmp := target + partSuffix
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
