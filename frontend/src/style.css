@@ -73,7 +73,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 .shell { display: flex; height: 100%; }
 .rail {
     width: 216px; flex: none; background: var(--rail); border-right: 1px solid var(--line);
-    padding: 16px 12px; display: flex; flex-direction: column; gap: 4px;
+    padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scroll-padding: 8px;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; font: 600 20px/1 var(--font-display); letter-spacing: -.01em; }
 .brand b { color: var(--accent-ink); font-weight: 700; }

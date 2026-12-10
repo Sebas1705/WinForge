@@ -11,6 +11,13 @@ const DefaultHotkey = "Ctrl+Shift+Space"
 
 var ErrHotkeyTaken = errors.New("hotkey is already registered")
 
+func HotkeyProblem(err error) string {
+	if errors.Is(err, ErrHotkeyTaken) {
+		return "hotkey-taken"
+	}
+	return "hotkey-unavailable"
+}
+
 // ParseHotkey returns the Win32 modifier mask and virtual-key code.
 func ParseHotkey(value string) (mods, vk uint32, err error) {
 	parts := strings.Split(strings.ToUpper(value), "+")

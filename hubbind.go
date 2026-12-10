@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/hub"
 )
 
@@ -25,6 +27,8 @@ func (a *App) hubService() *hub.Service {
 }
 
 func (a *App) HubView() hub.View { return a.hubService().View() }
+
+func (a *App) HubEditView() hub.EditView { return a.hubService().EditView() }
 
 func (a *App) HubRefresh() error { return a.hubService().Refresh() }
 
@@ -74,9 +78,65 @@ func (a *App) HubOpenMain() error {
 
 // HubProblem gives the interface a code to localize, or an empty string when the hotkey works.
 func (a *App) HubProblem() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.hubProblem
+	return a.HubSettings().Problem
+}
+
+func (a *App) HubSettings() appconfig.HubSettings {
+	var settings appconfig.HubSettings
+	if a.config != nil {
+		cfg, err := a.config.Load()
+		settings = cfg.Hub
+		if err != nil {
+			settings.Problem = "config-unavailable"
+		}
+	} else {
+		settings.Problem = "config-unavailable"
+	}
+	if settings.Hotkey == "" {
+		settings.Hotkey = hub.DefaultHotkey
+	}
+	if settings.Language == "" {
+		settings.Language = "auto"
+	}
+	if settings.Theme == "" {
+		settings.Theme = "system"
+	}
+	return settings
+}
+
+func (a *App) HubSetPreferences(language, theme string) error {
+	if a.config == nil {
+		return errStorageUnavailable
+	}
+	return a.config.UpdateHub(func(settings *appconfig.HubSettings) {
+		settings.Language, settings.Theme = language, theme
+	})
+}
+
+var hubSettingsMu sync.Mutex
+
+func (a *App) changeResident(change func(hub.ResidentSettings) error) error {
+	hubSettingsMu.Lock()
+	defer hubSettingsMu.Unlock()
+	if a.config == nil {
+		return errStorageUnavailable
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return change(hub.ResidentSettings{
+		Store: a.config, Exe: exe, Autostart: hub.LoginAutostart{},
+		Running: hub.ResidentRunning, Start: hub.StartResident, Stop: hub.StopResident, Check: hub.CheckHotkey,
+	})
+}
+
+func (a *App) HubSetEnabled(enabled bool) error {
+	return a.changeResident(func(s hub.ResidentSettings) error { return s.SetEnabled(enabled) })
+}
+
+func (a *App) HubSetHotkey(value string) error {
+	return a.changeResident(func(s hub.ResidentSettings) error { return s.SetHotkey(value) })
 }
 
 func (a *App) HubSave(entries map[string]hub.Entry, groups []string) error {

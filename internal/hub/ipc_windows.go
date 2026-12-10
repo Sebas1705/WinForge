@@ -91,21 +91,32 @@ func SendPipe(role, cmd string) error {
 	}, cmd)
 }
 
+func ResidentRunning() (bool, error) {
+	sid, err := currentUserSID()
+	if err != nil {
+		return false, err
+	}
+	mutex, err := windows.OpenMutex(windows.SYNCHRONIZE, false, residentMutexName(sid))
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_ = windows.CloseHandle(mutex)
+	return true, nil
+}
+
 // StopResident asks the launcher to quit and waits for the process to release its files.
 func StopResident() error {
+	running, err := ResidentRunning()
+	if err != nil || !running {
+		return err
+	}
 	sid, err := currentUserSID()
 	if err != nil {
 		return err
 	}
-	name := residentMutexName(sid)
-	mutex, err := windows.OpenMutex(windows.SYNCHRONIZE, false, name)
-	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	_ = windows.CloseHandle(mutex)
 
 	var process windows.Handle
 	err = Send(func() (net.Conn, error) {

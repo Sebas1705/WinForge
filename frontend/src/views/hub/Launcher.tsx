@@ -23,7 +23,7 @@ function HubAppIcon({app}: {app: HubApp}) {
 }
 
 export default function Launcher() {
-    const [settings, setSettings] = useState(prefs.load);
+    const [settings, setSettings] = useState(prefs.DEFAULTS);
     const [view, setView] = useState<HubView | null>(null);
     const [group, setGroup] = useState(0);
     const [query, setQuery] = useState("");
@@ -50,11 +50,12 @@ export default function Launcher() {
     const reload = useCallback(async () => {
         const id = ++request.current;
         try {
-            const [next, code, available] = await Promise.all([api.HubView(), api.HubProblem(), api.HubImportAvailable()]);
+            const [next, shared, available] = await Promise.all([api.HubView(), api.HubSettings(), api.HubImportAvailable()]);
             if (id !== request.current) return;
             setView(next);
+            setSettings(prefs.normalize(shared));
             setGroup((current) => next.groups[current] ? current : 0);
-            setProblem(code);
+            setProblem(shared.problem);
             setCanImport(available);
         } catch {
             if (id === request.current) setError(true);
@@ -63,7 +64,6 @@ export default function Launcher() {
 
     useEffect(() => {
         const show = () => {
-            setSettings(prefs.load());
             setQuery("");
             setError(false);
             search.current?.focus();

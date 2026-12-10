@@ -19,7 +19,7 @@ var (
 )
 
 // Listen owns the thread's hotkey registration until ctx is canceled.
-func Listen(ctx context.Context, mods, vk uint32, pressed func()) error {
+func Listen(ctx context.Context, mods, vk uint32, registered, pressed func()) error {
 	const (
 		hotkeyID    = 1
 		modNoRepeat = 0x4000
@@ -38,6 +38,9 @@ func Listen(ctx context.Context, mods, vk uint32, pressed func()) error {
 		return fmt.Errorf("register hotkey: %w", err)
 	}
 	defer unregisterHotkey.Call(0, hotkeyID)
+	if registered != nil {
+		registered()
+	}
 
 	var msg struct {
 		hwnd           uintptr
@@ -63,4 +66,11 @@ func Listen(ctx context.Context, mods, vk uint32, pressed func()) error {
 		}
 	}
 	return nil
+}
+
+// CheckHotkey registers and releases the shortcut without processing messages.
+func CheckHotkey(mods, vk uint32) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return Listen(ctx, mods, vk, nil, nil)
 }

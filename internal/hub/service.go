@@ -101,6 +101,21 @@ func (s *Service) refresh() error {
 }
 
 func (s *Service) View() View {
+	return s.buildView(false).View
+}
+
+type EditView struct {
+	View
+	Entries map[string]Entry `json:"entries"`
+	Problem string           `json:"problem"`
+}
+
+// EditView includes hidden apps and the overrides for inventory entries.
+func (s *Service) EditView() EditView {
+	return s.buildView(true)
+}
+
+func (s *Service) buildView(editing bool) EditView {
 	s.mu.RLock()
 	apps := s.apps
 	s.mu.RUnlock()
@@ -110,13 +125,28 @@ func (s *Service) View() View {
 		items = append(items, Item{ID: app.ID, Name: app.Name})
 		matches[app.ID] = app.CatalogID
 	}
-	_, entries, _ := s.loadEntries()
+	_, entries, err := s.loadEntries()
+	editor := EditView{}
+	if editing {
+		editor.Entries = make(map[string]Entry)
+		if err != nil {
+			editor.Problem = err.Error()
+		}
+		for _, item := range items {
+			if entry, ok := entries.Entries[item.ID]; ok {
+				editor.Entries[publicID(item.ID)] = entry
+				entry.Hidden = false
+				entries.Entries[item.ID] = entry
+			}
+		}
+	}
 	view := Build(items, matches, s.options.Catalog, entries)
 	for _, group := range view.Groups {
 		prepareApps(group.Apps)
 	}
 	prepareApps(view.Uncatalogued)
-	return view
+	editor.View = view
+	return editor
 }
 
 func prepareApps(apps []App) {

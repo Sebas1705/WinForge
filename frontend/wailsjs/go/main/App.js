@@ -182,6 +182,10 @@ export function HistoryRollbackPlan(arg1) {
   return window['go']['main']['App']['HistoryRollbackPlan'](arg1);
 }
 
+export function HubEditView() {
+  return window['go']['main']['App']['HubEditView']();
+}
+
 export function HubHide() {
   return window['go']['main']['App']['HubHide']();
 }
@@ -216,6 +220,22 @@ export function HubRefresh() {
 
 export function HubSave(arg1, arg2) {
   return window['go']['main']['App']['HubSave'](arg1, arg2);
+}
+
+export function HubSetEnabled(arg1) {
+  return window['go']['main']['App']['HubSetEnabled'](arg1);
+}
+
+export function HubSetHotkey(arg1) {
+  return window['go']['main']['App']['HubSetHotkey'](arg1);
+}
+
+export function HubSetPreferences(arg1, arg2) {
+  return window['go']['main']['App']['HubSetPreferences'](arg1, arg2);
+}
+
+export function HubSettings() {
+  return window['go']['main']['App']['HubSettings']();
 }
 
 export function HubView() {

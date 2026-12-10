@@ -6,6 +6,7 @@ import (
 	"log"
 	"path/filepath"
 
+	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/profile"
 )
 
@@ -117,7 +118,7 @@ func (a *App) SetProfilesFolder(dir string, copyExisting bool) (FolderChange, er
 	if def, err := a.defaultProfileStore(); err == nil && profile.SameDir(def.Dir, dir) {
 		configuredDir = ""
 	}
-	if err := a.saveProfilesDir(configuredDir); err != nil {
+	if err := a.config.Save(appconfig.Config{ProfilesDir: configuredDir}); err != nil {
 		return FolderChange{}, err
 	}
 	a.mu.Lock()
@@ -137,7 +138,7 @@ func (a *App) ResetProfilesFolder() (FolderInfo, error) {
 	if err != nil {
 		return FolderInfo{}, err
 	}
-	if err := a.saveProfilesDir(""); err != nil {
+	if err := a.config.Save(appconfig.Config{}); err != nil {
 		return FolderInfo{}, err
 	}
 	a.mu.Lock()
@@ -145,13 +146,4 @@ func (a *App) ResetProfilesFolder() (FolderInfo, error) {
 	a.profilesNote = ""
 	a.mu.Unlock()
 	return a.ProfilesFolder(), nil
-}
-
-func (a *App) saveProfilesDir(dir string) error {
-	cfg, err := a.config.Load()
-	if err != nil {
-		return err
-	}
-	cfg.ProfilesDir = dir
-	return a.config.Save(cfg)
 }

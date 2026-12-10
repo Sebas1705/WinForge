@@ -256,6 +256,7 @@ const STYLE_LABEL = {
 
 export function SettingsDialog(p: {
     version: string; value: prefs.Settings; onChange: (s: prefs.Settings) => void; onCheck: () => void; onClose: () => void;
+    onLauncher?: () => void;
     /** Where profiles are kept, and the actions to move them; absent while it is not known yet. */
     folder?: ProfilesFolderInfo | null; onChangeFolder?: () => void; onResetFolder?: () => void;
 }) {
@@ -309,6 +310,9 @@ export function SettingsDialog(p: {
                     <label className="check"><input type="checkbox" checked={p.value.keyShortcuts}
                            onChange={(e) => set({keyShortcuts: e.target.checked})}/> {t("settings.slashSearch")}</label>
                 </div>
+                {p.onLauncher && <div className="field">
+                    <button onClick={p.onLauncher}>{t("hub.settings")}</button>
+                </div>}
                 {p.folder && (
                     <div className="field stacked folderrow"><span>{t("settings.profilesFolder")}</span>
                         <code className="mono small folderpath" title={p.folder.path}>{p.folder.path}</code>

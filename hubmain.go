@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/hub"
 )
 
@@ -51,8 +52,7 @@ func runHub(args []string) error {
 
 	app := NewApp()
 	app.hubMode = true
-	mods, key := app.configuredHotkey()
-	go app.listenHotkey(stop, mods, key, func() { signalWindow(show) })
+	go app.listenHotkey(stop, func() { signalWindow(show) })
 	opts := windowOptions(app)
 	opts.Title = hubTitle
 	opts.Width, opts.Height = 640, 480
@@ -79,31 +79,26 @@ func runHub(args []string) error {
 	return wails.Run(opts)
 }
 
-func (a *App) configuredHotkey() (uint32, uint32) {
-	var saved string
-	if a.config != nil {
-		cfg, err := a.config.Load()
-		if err == nil {
-			saved = cfg.Hub.Hotkey
-		}
-	}
+func (a *App) listenHotkey(ctx context.Context, show func()) {
+	saved := a.HubSettings().Hotkey
 	mods, key, err := hub.ResolveHotkey(saved)
+	problem := ""
 	if err != nil {
-		a.hubProblem = "hotkey-invalid"
+		problem = "hotkey-invalid"
 	}
-	return mods, key
-}
-
-func (a *App) listenHotkey(ctx context.Context, mods, key uint32, show func()) {
-	if err := hub.Listen(ctx, mods, key, show); err != nil {
-		log.Printf("winforge: hub hotkey: %v", err)
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if errors.Is(err, hub.ErrHotkeyTaken) {
-			a.hubProblem = "hotkey-taken"
-		} else {
-			a.hubProblem = "hotkey-unavailable"
+	report := func(problem string) {
+		if a.config != nil {
+			err := a.config.UpdateHub(func(settings *appconfig.HubSettings) {
+				settings.Problem = problem
+			})
+			if err != nil {
+				log.Printf("winforge: save hub hotkey status: %v", err)
+			}
 		}
+	}
+	if err := hub.Listen(ctx, mods, key, func() { report(problem) }, show); err != nil {
+		log.Printf("winforge: hub hotkey: %v", err)
+		report(hub.HotkeyProblem(err))
 	}
 }
 
