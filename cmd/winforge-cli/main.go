@@ -30,6 +30,7 @@ const usage = `usage:
   winforge-cli recipes [list|show <id>|approve <id> <sha256>|revoke <id>]
                                         your own recipes: read them, then approve the exact file
   winforge-cli backup <file.zip>        save the settings of your apps (no keys or tokens)
+  winforge-cli backup --full <file.zip> a copy of this PC: apps, recipes, settings and an inventory
 
 global options: --json --quiet --no-color --yes --timeout <time>
   winforge-cli <command> --help         describes a command, its --json document and its exit codes`

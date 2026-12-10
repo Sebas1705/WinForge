@@ -203,6 +203,8 @@ export function PlanUpgrades(arg1:Array<string>):Promise<install.Plan>;
 
 export function PlayGame(arg1:string,arg2:string):Promise<void>;
 
+export function PrepareBackup(arg1:main.BackupRequest):Promise<main.Coverage>;
+
 export function PrivacyApply(arg1:Array<string>):Promise<privacy.Result>;
 
 export function PrivacyBackups():Promise<Array<privacy.Backup>>;

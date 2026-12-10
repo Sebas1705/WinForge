@@ -75,12 +75,19 @@ it runs only if you approved a file with that id on this PC. plan, apply and scr
 With --json: dir and recipes[] (id, file, sha256, state, problem, description, admin, after; show adds
 check and powershell). Exit 1 when approve is refused (wrong hash, invalid file), 2 for an unknown id.
 `},
-	"backup": {"backup <file.zip> [--json] [--quiet]", `Saves the settings of the apps on WinForge's list (editors and their extension lists, terminals,
+	"backup": {"backup [--full [--repos <dir>]] <file.zip> [--json] [--quiet]", `Saves the settings of the apps on WinForge's list (editors and their extension lists, terminals,
 shells, git, PowerToys and more) into one zip that the Backup page of the app can restore. Only the
 listed files are read: SSH keys, tokens, saved logins and browser profiles are not on the list. An
 existing file is never replaced, and the zip is read back before the command succeeds.
 
-With --json: path, sets[] (id, files, bytes), files.
+--full also puts in the installed catalog apps, your local recipes, WinForge's own settings and
+profiles, and an inventory of what else is on this PC; --repos names the folder that holds your git
+repositories. Recipes and settings are copied as they are and the zip is not encrypted. What could
+not be read, work that exists only in a repository on this PC and files that look like they hold a
+secret are reported.
+
+With --json: path, sets[] (id, files, bytes), files, unread[] and, with --full, gaps[] (source,
+reason), onlyHere[] (repositories) and suspects[].
 `},
 	"check": {"check <file.json> [--json]", `Validates a profile file against the catalog. Unknown apps and recipes are reported, not fatal.
 

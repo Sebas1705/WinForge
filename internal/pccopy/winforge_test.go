@@ -67,7 +67,7 @@ func TestOwnFilesNeverIncludeApprovals(t *testing.T) {
 	recipes := filepath.Join(config, "recipes")
 	for path, content := range map[string]string{
 		filepath.Join(config, "config.json"):          `{}`,
-		filepath.Join(config, "widgets.json"):         `{"version":1}`,
+		filepath.Join(profiles, "widgets.json"):       `{"version":1}`,
 		filepath.Join(config, "approved.json"):        `{}`,
 		filepath.Join(config, "history.json"):         `[]`,
 		filepath.Join(config, "config.lock"):          ``,
@@ -108,7 +108,7 @@ func TestOwnFilesNeverIncludeApprovals(t *testing.T) {
 
 func TestAnOversizedFileBecomesAGap(t *testing.T) {
 	config := t.TempDir()
-	write(t, filepath.Join(config, "widgets.json"), strings.Repeat("x", 9<<20))
+	write(t, filepath.Join(config, "profiles", "widgets.json"), strings.Repeat("x", 9<<20))
 	write(t, filepath.Join(config, "config.json"), `{}`)
 	files, gaps, err := pccopy.OwnFiles(config, filepath.Join(config, "profiles"), localrecipes.Sources{})
 	if err != nil {

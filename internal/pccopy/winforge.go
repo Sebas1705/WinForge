@@ -39,15 +39,24 @@ func Profile(installed map[string]string, host string, previous []catalog.Profil
 // here are taken, so approvals, locks and machine state stay on this PC.
 func OwnFiles(configDir, profilesDir string, recipes localrecipes.Sources) (map[string][]byte, []Gap, error) {
 	c := ownFiles{files: map[string][]byte{}}
-	for _, name := range []string{"config.json", "widgets.json"} {
-		entry := "winforge/" + name
-		if b, ok := c.read(filepath.Join(configDir, name), entry); ok {
+	// The cards and the launcher's entries live with the profiles.
+	for _, own := range []struct{ dir, name string }{
+		{configDir, "config.json"}, {profilesDir, "widgets.json"}, {profilesDir, "hub/apps.json"},
+	} {
+		if own.dir == "" {
+			continue
+		}
+		entry := "winforge/" + own.name
+		if b, ok := c.read(filepath.Join(own.dir, filepath.FromSlash(own.name)), entry); ok {
 			c.files[entry] = b
 		}
 	}
 
 	// The profiles folder may be a synced one that holds other files too.
 	for _, name := range c.list(profilesDir, ".json") {
+		if strings.EqualFold(name, "widgets.json") {
+			continue // taken above
+		}
 		entry := "winforge/profiles/" + name
 		b, ok := c.read(filepath.Join(profilesDir, name), entry)
 		var f profile.File

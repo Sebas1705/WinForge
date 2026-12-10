@@ -185,6 +185,8 @@ type Manifest struct {
 	Folders    []FolderInfo `json:"folders,omitempty"`
 	// HasInventory is true when inventory.json (what is on the PC) is inside.
 	HasInventory bool `json:"hasInventory,omitempty"`
+	// Unread are the settings files that exist and could not be read.
+	Unread []string `json:"unread,omitempty"`
 	// Sums holds the SHA-256 of every other entry, so damage or editing is noticed.
 	Sums map[string]string `json:"sums,omitempty"`
 }
@@ -257,8 +259,9 @@ func Create(out io.Writer, o Options) (*Manifest, error) {
 			if total += x.size; total > maxSets {
 				return nil, errors.New("the settings are too large to back up")
 			}
-			b, err := os.ReadFile(x.abs)
+			b, err := readFile(x.abs)
 			if err != nil {
+				m.Unread = append(m.Unread, path.Join(id, x.root, x.rel))
 				continue
 			}
 			if err := w.put(path.Join(id, x.root, x.rel), b); err != nil {

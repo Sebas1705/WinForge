@@ -18,6 +18,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/exitcode"
 	"github.com/Sebas1705/WinForge/internal/install"
 	"github.com/Sebas1705/WinForge/internal/localrecipes"
+	"github.com/Sebas1705/WinForge/internal/pccopy"
 	"github.com/Sebas1705/WinForge/internal/planrun"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/sched"
@@ -43,6 +44,8 @@ type deps struct {
 	settings func(*catalog.Catalog) []string
 	// backup is where `backup` reads app settings from.
 	backup func() (appsettings.Roots, appsettings.Runner)
+	// full is what `backup --full` reads besides them.
+	full func(repoRoot string) (pccopy.Full, error)
 }
 
 // configuredProfileStore is the profiles folder the person chose in the app (for example one inside
@@ -77,6 +80,14 @@ func realDeps() deps {
 		backup: func() (appsettings.Roots, appsettings.Runner) {
 			return appsettings.DefaultRoots(), appsettings.OSRunner{}
 		},
+		full: func(repoRoot string) (pccopy.Full, error) {
+			var profilesDir string
+			store, err := configuredProfileStore()
+			if err == nil {
+				profilesDir = store.Dir
+			}
+			return pccopy.SystemFull(repoRoot, profilesDir), err
+		},
 		snapshot: system.Snapshot,
 		exec:     install.OSExecutor{},
 		elevated: system.IsElevated,
@@ -103,6 +114,9 @@ type cmdCtx struct {
 	cat  *catalog.Catalog
 	// file is the value of --file: a profile file to use instead of a profile id.
 	file string
+	// fullCopy and repos are backup's --full and --repos.
+	fullCopy bool
+	repos    string
 }
 
 // printf writes a command's result for a person. With --json the document is the result, so
@@ -226,6 +240,13 @@ func run(ctx context.Context, args []string, out, errw io.Writer, d deps) int {
 			return c.usageErr(ferr)
 		}
 	}
+	if cmd == "backup" {
+		var msg string
+		rest, c.fullCopy, c.repos, msg = takeFull(rest)
+		if msg != "" {
+			return c.usageErr(msg)
+		}
+	}
 	for _, a := range rest[1:] {
 		if strings.HasPrefix(a, "-") {
 			return c.usageErr(fmt.Sprintf("unknown option %q", a))
@@ -275,6 +296,37 @@ func takesFile(cmd string) bool {
 		return true
 	}
 	return false
+}
+
+// takeFull removes backup's --full and `--repos <dir>` from args.
+func takeFull(args []string) (rest []string, full bool, repos, msg string) {
+	rest = append(rest, args[0])
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--full":
+			full = true
+		case a == "--repos" || strings.HasPrefix(a, "--repos="):
+			val, ok := strings.CutPrefix(a, "--repos=")
+			if !ok {
+				if i+1 >= len(args) {
+					return nil, false, "", "--repos needs a folder"
+				}
+				i++
+				val = args[i]
+			}
+			if val == "" || strings.HasPrefix(val, "-") || repos != "" {
+				return nil, false, "", "--repos takes one folder"
+			}
+			repos = val
+		default:
+			rest = append(rest, a)
+		}
+	}
+	if repos != "" && !full {
+		return nil, false, "", "--repos needs --full"
+	}
+	return rest, full, repos, ""
 }
 
 // takeFile removes `--file <path>` (or `--file=<path>`) from args, wherever it stands after the

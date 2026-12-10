@@ -57,6 +57,7 @@ type App struct {
 	historyState  historySession
 	detect        func() map[string]system.Installed // replaced by tests; nil means scan this PC
 	restorePath   string
+	backupSys     *backupSystem // what a backup reads; replaced by tests, nil means this PC
 	installing    map[string]bool
 
 	// storage remembers what the storage scans listed; emitter and runner are
