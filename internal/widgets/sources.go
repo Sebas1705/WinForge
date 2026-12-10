@@ -29,16 +29,17 @@ type Sources struct {
 	// Get reads a local web address.
 	Get       func(ctx context.Context, url string) ([]byte, error)
 	ClaudeDir string // where Claude Code keeps its sessions
+	Host      func() string
 }
 
 var words = map[string]map[string]string{
-	"en": {"github": "GitHub", "reviews": "To review", "docker": "Docker", "ai": "AI", "monitor": "System",
+	"en": {"dirty": "%d dirty", "repos": "%d repos", "allOnline": "ALL ONLINE", "someOffline": "%d OFFLINE", "waitingHead": "%d WAITING", "upToDate": "UP TO DATE", "running": "RUNNING", "idle": "IDLE", "active": "ACTIVE", "offline": "OFFLINE", "now": "active now", "today": "Sessions today", "week": "Sessions, last 7 days", "localOnly": "Local session files only.", "moreContainers": "+ %d more containers", "images": "Images (%d)", "volumes": "Volumes", "cache": "Build cache", "network": "NETWORK", "ramOf": "GB used of %d GB", "github": "GitHub", "reviews": "To review", "docker": "Docker", "ai": "AI", "monitor": "System",
 		"noTool": "%s is not installed", "toolFailed": "%s did not answer", "openPRs": "%d open pull requests", "waiting": "%d waiting for review",
 		"containers": "%d containers running", "reclaimable": "%s reclaimable", "claude": "Claude Code: %d today · %d this week", "noSensors": "LibreHardwareMonitor's web server is off",
 		"runners": "%d/%d online · %d busy", "disks": "Storage", "projects": "Projects", "free": "%s free of %s", "used": "%d%% used",
 		"missing": "not found", "clean": "clean", "changed": "%d changed", "summary": "%d repositories · %d with changes",
 		"noFolders": "Choose folders in WinForge", "noGit": "git is not available", "error": "ERROR", "gone": "Folder not found: %s"},
-	"es": {"github": "GitHub", "reviews": "Por revisar", "docker": "Docker", "ai": "IA", "monitor": "Sistema",
+	"es": {"dirty": "%d con cambios", "repos": "%d repos", "allOnline": "TODOS EN LÍNEA", "someOffline": "%d CAÍDOS", "waitingHead": "%d ESPERAN", "upToDate": "AL DÍA", "running": "EN MARCHA", "idle": "EN REPOSO", "active": "ACTIVO", "offline": "APAGADO", "now": "activo ahora", "today": "Sesiones hoy", "week": "Sesiones, últimos 7 días", "localOnly": "Solo archivos de sesión locales.", "moreContainers": "+ %d contenedores más", "images": "Imágenes (%d)", "volumes": "Volúmenes", "cache": "Caché de compilación", "network": "RED", "ramOf": "GB usados de %d GB", "github": "GitHub", "reviews": "Por revisar", "docker": "Docker", "ai": "IA", "monitor": "Sistema",
 		"noTool": "%s no está instalado", "toolFailed": "%s no respondió", "openPRs": "%d pull requests abiertos", "waiting": "%d esperando revisión",
 		"containers": "%d contenedores en marcha", "reclaimable": "%s recuperables", "claude": "Claude Code: %d hoy · %d esta semana", "noSensors": "El servidor web de LibreHardwareMonitor está apagado",
 		"runners": "%d/%d conectados · %d ocupados", "disks": "Almacenamiento", "projects": "Proyectos", "free": "%s libres de %s", "used": "%d%% usado",
@@ -83,9 +84,9 @@ func (s Sources) Collect(ctx context.Context, id string, card Card, lang string)
 	case "monitor":
 		view, err = s.monitor(ctx, lang)
 	}
-	view.Title = Title(id, lang)
+	view.ID, view.Lang, view.Title = id, lang, Title(id, lang)
 	if err != nil {
-		view.Status, view.Summary = word(lang, "error"), err.Error()
+		view.Status, view.Error = word(lang, "error"), err.Error()
 		return view
 	}
 	if view.Status == "" {
@@ -126,7 +127,7 @@ func (s Sources) disks(card Card, lang string) (View, error) {
 		}
 		view.Items = append(view.Items, Item{
 			Title: strings.TrimSpace(v.Name + "  " + v.Label), Right: fmt.Sprintf(word(lang, "used"), used),
-			Detail: fmt.Sprintf(word(lang, "free"), size(v.Free), size(v.Total)), Color: color, Open: v.Name + `\`,
+			Detail: fmt.Sprintf(word(lang, "free"), size(v.Free), size(v.Total)), Color: color, Open: v.Name + `\`, Percent: used,
 		})
 	}
 	for _, d := range card.Drives {
@@ -173,7 +174,7 @@ func activity(repo string) time.Time {
 func (s Sources) projects(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
 	if len(card.Folders) == 0 {
-		view.Summary = word(lang, "noFolders")
+		view.Summary, view.Note = word(lang, "noFolders"), word(lang, "noFolders")
 		return view, nil
 	}
 	var repos []string
@@ -213,8 +214,10 @@ func (s Sources) projects(ctx context.Context, card Card, lang string) (View, er
 		view.Items = append(view.Items, item)
 	}
 	view.Summary = fmt.Sprintf(word(lang, "summary"), len(repos), changed)
+	view.Head, view.HeadColor = fmt.Sprintf(word(lang, "dirty"), changed), card.Accent
+	view.Note = fmt.Sprintf(word(lang, "repos"), len(repos))
 	if gone != "" {
-		view.Summary = gone
+		view.Summary, view.Note = gone, gone
 	}
 	return view, nil
 }

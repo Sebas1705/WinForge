@@ -192,6 +192,20 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 	return nil
 }
 
+// KeepDragged takes over where each card was dragged to, unless the new settings move it.
+func (r Rainmeter) KeepDragged(previous Config, next *Config) {
+	moved := previous.Normalized() // its own map: previous stays as it was
+	r.KeepPositions(&moved)
+	for _, id := range IDs {
+		old, card := previous.Cards[id], next.Cards[id]
+		if !old.On || !card.On || card.X != old.X || card.Y != old.Y {
+			continue
+		}
+		card.X, card.Y, card.Placed = moved.Cards[id].X, moved.Cards[id].Y, moved.Cards[id].Placed
+		next.Cards[id] = card
+	}
+}
+
 // KeepPositions copies where each card is now, as the card itself recorded it.
 func (r Rainmeter) KeepPositions(cfg *Config) {
 	for _, id := range IDs {

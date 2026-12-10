@@ -39,22 +39,24 @@ func TestGitHubAndReviewsFilter(t *testing.T) {
 	c := card("github")
 	c.Exclude = []string{"Other"}
 	v := s.Collect(context.Background(), "github", c, "en")
-	if len(v.Items) != 3 || v.Items[0].Right != "60m" && v.Items[0].Right != "1h" || v.Items[0].Color != red || v.Summary != "1 open pull requests" {
+	if len(v.Items) != 1 || v.Items[0].Right != "1h" || v.Items[0].Color != red || len(v.More) != 1 || v.MoreHead != "1" {
 		t.Fatalf("%+v", v)
 	}
 	r := s.Collect(context.Background(), "reviews", card("reviews"), "es")
-	if len(r.Items) != 2 || r.Items[0].Right != "24h" || r.Title != "Por revisar" {
+	if len(r.Items) != 2 || r.Items[0].Right != "24h" || r.Head != "2 ESPERAN" {
 		t.Fatalf("%+v", r)
 	}
 }
 
 func TestRunnersAndDocker(t *testing.T) {
 	s := remoteSources(map[string]string{
-		"docker ps -a":     "runner-app|running\nrunner-old|exited\n",
-		"docker inspect":   "TOKEN=secret\nREPO_URL=https://github.com/me/app\nRUNNER_NAME=pc\n",
-		"gh api repos/me/": "pc|online|true\n",
-		"docker stats":     "web|0.5%|12MiB / 1GiB\n",
-		"docker system df": "Images|2GB|1GB (50%)\n",
+		"docker ps -a":       "runner-app|running\nrunner-old|exited\n",
+		"docker inspect":     "TOKEN=secret\nREPO_URL=https://github.com/me/app\nRUNNER_NAME=pc\n",
+		"gh api repos/me/":   "pc|online|true\n",
+		"docker stats":       "web|0.5%|12MiB / 1GiB\n",
+		"docker system df":   "Images|2GB|1GB (50%)\n",
+		"docker ps --format": "web|nginx|Up 2 hours\n",
+		"docker images":      "a\nb\n",
 	})
 	v := s.Collect(context.Background(), "runners", card("runners"), "en")
 	if len(v.Items) != 2 || v.Items[0].Right != "busy" || v.Items[1].Right != "offline" || v.Summary != "1/2 online · 1 busy" {
@@ -64,7 +66,7 @@ func TestRunnersAndDocker(t *testing.T) {
 		t.Fatal("a credential reached the card")
 	}
 	d := s.Collect(context.Background(), "docker", card("docker"), "en")
-	if len(d.Items) != 2 || d.Items[0].Right != "12MiB" || d.Items[1].Title != "Images" {
+	if len(d.Items) != 1 || d.Items[0].Right != "0.5%   12 MB" || d.Items[0].Detail != "nginx" || len(d.More) != 3 || d.More[0].Title != "Images (2)" || d.More[1].Right != "–" {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -83,7 +85,7 @@ func TestAI(t *testing.T) {
 	s := remoteSources(nil)
 	s.Now, s.ClaudeDir = time.Now, dir
 	v := s.Collect(context.Background(), "ai", card("ai"), "en")
-	if v.Summary != "Claude Code: 1 today · 1 this week" || len(v.Items) != 1 || v.Items[0].Right != "offline" {
+	if len(v.More) != 2 || v.More[0].Right != "1" || v.MoreHead != "active now" || v.Head != "OFFLINE" || len(v.Items) != 0 {
 		t.Fatalf("%+v", v)
 	}
 }

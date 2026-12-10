@@ -1,0 +1,69 @@
+package widgets
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDraggedCardsStayUnlessTheSettingsMoveThem(t *testing.T) {
+	r := Rainmeter{Skins: t.TempDir()}
+	for _, id := range []string{"disks", "projects"} {
+		if err := os.MkdirAll(r.dir(id), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(r.dir(id), "position.txt"), []byte("500 -20"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previous := Config{Cards: map[string]Card{"disks": {On: true, X: 1, Y: 2, Placed: true}, "projects": {On: true, X: 3, Y: 4, Placed: true}}}.Normalized()
+	next := previous.Normalized()
+	card := next.Cards["projects"]
+	card.X = 900 // typed on the page
+	next.Cards["projects"] = card
+
+	r.KeepDragged(previous, &next)
+
+	if got := next.Cards["disks"]; got.X != 500 || got.Y != -20 {
+		t.Errorf("dragged card: %d %d", got.X, got.Y)
+	}
+	if got := next.Cards["projects"]; got.X != 900 || got.Y != 4 {
+		t.Errorf("moved on the page: %d %d", got.X, got.Y)
+	}
+	if got := previous.Cards["disks"]; got.X != 1 {
+		t.Errorf("previous settings changed: %d", got.X)
+	}
+}
+
+func TestEveryCardDraws(t *testing.T) {
+	cfg := Config{Language: "es"}.Normalized()
+	for _, id := range IDs {
+		view := View{ID: id, Lang: "es", Title: Title(id, "es"), Items: []Item{{Title: "uno", Percent: 50}}}
+		if id == "monitor" {
+			view.Sensors = &Sensors{Host: "pc", CPUTemp: "/amdcpu/0/temperature/2", CPULoad: "/amdcpu/0/load/0", RAMLoad: "/ram/load/0", RAMTotal: 64}
+		}
+		skin := decode(t, Skin(cfg.Cards[id], view))
+		sections := map[string]bool{}
+		for _, line := range strings.Split(skin, "\r\n") {
+			if strings.HasPrefix(line, "[") {
+				if sections[line] {
+					t.Errorf("%s: %s twice", id, line)
+				}
+				sections[line] = true
+			}
+		}
+		if strings.Contains(skin, "NaN") || strings.Contains(skin, "%!") {
+			t.Errorf("%s: broken value", id)
+		}
+	}
+}
+
+func TestListsFollowTheRowsChosen(t *testing.T) {
+	card := Config{}.Normalized().Cards["github"]
+	card.Rows = 2
+	skin := decode(t, Skin(card, View{ID: "github", Lang: "en"}))
+	if !strings.Contains(skin, "[Name2]") || strings.Contains(skin, "[Name3]") || !strings.Contains(skin, "[MName4]") {
+		t.Error("rows ignored")
+	}
+}

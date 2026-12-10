@@ -110,6 +110,10 @@ func Import(b []byte, cat *catalog.Catalog) (*Imported, error) {
 		}
 	}
 	out := &Imported{Profile: p}
+	if p.Widgets != nil {
+		cards := p.Widgets.Normalized()
+		out.Profile.Widgets = &cards
+	}
 	out.Profile.Apps = nil
 	seen := map[string]bool{}
 	for _, a := range p.Apps {

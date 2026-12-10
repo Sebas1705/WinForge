@@ -30,6 +30,9 @@ var defaultAccent = map[string]string{"github": "#a78bfa", "reviews": "#fbbf24",
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+// rowsOf is how many rows each card shows until the person says otherwise.
+var rowsOf = map[string]int{"github": 5, "projects": 6, "runners": 12, "docker": 6}
+
 var filterPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{0,64}$`)
 
 // Card is what the person chose for one card.
@@ -81,6 +84,9 @@ func (c Config) Normalized() Config {
 		card.Title = Sanitize(card.Title, 30)
 		if card.Rows == 0 {
 			card.Rows = defaultRows
+			if n, ok := rowsOf[id]; ok {
+				card.Rows = n
+			}
 		}
 		card.Rows = min(max(card.Rows, 1), maxRows)
 		card.X, card.Y = clampPosition(card.X), clampPosition(card.Y)

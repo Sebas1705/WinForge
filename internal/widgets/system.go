@@ -24,7 +24,12 @@ func SystemSources() Sources {
 	if home, err := os.UserHomeDir(); err == nil {
 		claude = filepath.Join(home, ".claude", "projects")
 	}
-	return Sources{Volumes: volumes, Git: runGit, Now: time.Now, Run: runTool, Get: getLocal, ClaudeDir: claude}
+	return Sources{Volumes: volumes, Git: runGit, Now: time.Now, Run: runTool, Get: getLocal, ClaudeDir: claude, Host: host}
+}
+
+func host() string {
+	name, _ := os.Hostname()
+	return name
 }
 
 func runTool(ctx context.Context, tool string, args ...string) (string, error) {

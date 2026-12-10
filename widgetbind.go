@@ -96,6 +96,11 @@ func (a *App) applyWidgets(cfg widgets.Config) error {
 	if findErr != nil && cfg.AnyOn() {
 		return findErr
 	}
+	if findErr == nil {
+		if previous, err := widgets.Load(dir); err == nil {
+			r.KeepDragged(previous, &cfg)
+		}
+	}
 	if err := widgets.Save(dir, cfg); err != nil {
 		return err
 	}
@@ -180,6 +185,12 @@ func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
 	if err != nil {
 		return result, err
 	}
+	return a.stageWidgets(cfg, path), nil
+}
+
+// stageWidgets holds settings until the person confirms them, and says what applying them would do.
+func (a *App) stageWidgets(cfg widgets.Config, from string) WidgetsImport {
+	result := WidgetsImport{File: from, Cards: []string{}, Missing: []string{}}
 	var drives []string
 	if volumes, err := widgets.SystemSources().Volumes(); err == nil {
 		for _, v := range volumes {
@@ -192,11 +203,62 @@ func (a *App) WidgetsPreviewImport() (WidgetsImport, error) {
 			result.Cards = append(result.Cards, id)
 		}
 	}
-	result.File = path
 	widgetsMu.Lock()
 	defer widgetsMu.Unlock()
 	a.widgetsPending = &cfg
-	return result, nil
+	return result
+}
+
+// widgetsForProfile is the settings to keep in a profile of this PC; nil while no card is on.
+func (a *App) widgetsForProfile() *widgets.Config {
+	widgetsMu.Lock()
+	defer widgetsMu.Unlock()
+	dir, err := a.widgetsDir()
+	if err != nil {
+		return nil
+	}
+	cfg, err := widgets.Load(dir)
+	if err != nil || !cfg.AnyOn() {
+		return nil
+	}
+	if r, err := widgets.FindRainmeter(); err == nil {
+		r.KeepPositions(&cfg) // where the cards are now
+	}
+	return &cfg
+}
+
+// WidgetsToProfile puts this PC's widget settings into one of the person's profiles, or removes
+// them from it.
+func (a *App) WidgetsToProfile(id string, include bool) error {
+	store := a.profileStore()
+	if store == nil {
+		return errStorageUnavailable
+	}
+	var cards *widgets.Config
+	if include {
+		if cards = a.widgetsForProfile(); cards == nil {
+			return errors.New("turn a widget on first")
+		}
+	}
+	return store.SetWidgets(id, cards)
+}
+
+// WidgetsPreviewProfile stages the widgets a profile carries; WidgetsImport applies them.
+func (a *App) WidgetsPreviewProfile(id string) (WidgetsImport, error) {
+	store := a.profileStore()
+	if store == nil {
+		return WidgetsImport{}, errStorageUnavailable
+	}
+	all, err := store.List(a.cat)
+	if err != nil {
+		return WidgetsImport{}, err
+	}
+	for _, p := range all {
+		if p.ID == id && p.Widgets != nil {
+			return a.stageWidgets(*p.Widgets, p.Name), nil
+		}
+	}
+	return WidgetsImport{}, errors.New("that profile has no widgets")
 }
 
 // dropMissing removes folders that do not exist here and lists them with the missing drives.

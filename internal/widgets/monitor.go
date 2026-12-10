@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -18,11 +20,14 @@ type Sensors struct {
 	CPUTemp, CPULoad, CPUPower string
 	GPUTemp, GPULoad, GPUPower string
 	RAMLoad, RAMUsed           string
+	CPUName, GPUName, Host     string
+	RAMTotal                   int // gigabytes
 }
 
 type sensorNode struct {
 	Text     string
 	Type     string
+	Value    string
 	SensorID string `json:"SensorId"`
 	Children []sensorNode
 }
@@ -35,16 +40,21 @@ func findSensors(data []byte) (Sensors, error) {
 		return Sensors{}, err
 	}
 	var all []sensorNode
-	var walk func(sensorNode)
-	walk = func(n sensorNode) {
+	names, values := map[string]string{}, map[string]float64{}
+	// A sensor sits two levels under its device: device, kind of sensor, sensor.
+	var walk func(n sensorNode, parent, grandparent string)
+	walk = func(n sensorNode, parent, grandparent string) {
 		if sensorID.MatchString(n.SensorID) {
 			all = append(all, n)
+			names[n.SensorID] = grandparent
+			number, _, _ := strings.Cut(strings.ReplaceAll(n.Value, ",", "."), " ")
+			values[n.SensorID], _ = strconv.ParseFloat(number, 64)
 		}
 		for _, c := range n.Children {
-			walk(c)
+			walk(c, n.Text, parent)
 		}
 	}
-	walk(root)
+	walk(root, "", "")
 	// pick takes the first sensor of one of the devices and the type, preferring the given names.
 	pick := func(devices []string, kind string, names ...string) string {
 		for _, device := range devices {
@@ -63,11 +73,17 @@ func findSensors(data []byte) (Sensors, error) {
 		return ""
 	}
 	cpu, gpu := []string{"/amdcpu/", "/intelcpu/"}, []string{"/gpu-nvidia/", "/gpu-amd/", "/gpu-intel"}
-	return Sensors{
+	found := Sensors{
 		CPUTemp: pick(cpu, "Temperature", "Tctl", "Package"), CPULoad: pick(cpu, "Load", "CPU Total"), CPUPower: pick(cpu, "Power", "Package"),
 		GPUTemp: pick(gpu, "Temperature", "GPU Core"), GPULoad: pick(gpu, "Load", "GPU Core"), GPUPower: pick(gpu, "Power", "Package", "Power"),
 		RAMLoad: pick([]string{"/ram/"}, "Load", "Memory"), RAMUsed: pick([]string{"/ram/"}, "Data", "Used"),
-	}, nil
+	}
+	short := strings.NewReplacer("AMD ", "", "NVIDIA GeForce ", "", "NVIDIA ", "", "Intel Core ", "", " 16-Core Processor", "",
+		" 12-Core Processor", "", " 8-Core Processor", "", " 6-Core Processor", "")
+	found.CPUName, found.GPUName = short.Replace(names[found.CPULoad]), short.Replace(names[found.GPULoad])
+	available := pick([]string{"/ram/"}, "Data", "Available")
+	found.RAMTotal = int(math.Round(values[found.RAMUsed] + values[available]))
+	return found, nil
 }
 
 func (s Sources) monitor(ctx context.Context, lang string) (View, error) {
@@ -79,96 +95,105 @@ func (s Sources) monitor(ctx context.Context, lang string) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
+	if s.Host != nil {
+		sensors.Host = s.Host()
+	}
 	return View{Sensors: &sensors}, nil
 }
 
-// monitorSkin draws gauges that Rainmeter reads every two seconds by itself.
+// monitorSkin draws gauges that Rainmeter reads every second by itself.
 func monitorSkin(card Card, view View) []byte {
-	px := func(v float64) int { return int(v*card.Scale + 0.5) }
-	title := card.Title
-	if title == "" {
-		title = view.Title
+	c := &canvas{scale: card.Scale}
+	se := view.Sensors
+	if se == nil {
+		se = &Sensors{}
 	}
-	var b strings.Builder
-	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 	measure := func(name, id string) bool {
 		if id == "" {
 			return false
 		}
-		line("[%s]\nMeasure=WebParser\nURL=%s", name, sensorsURL)
-		line(`RegExp=(?s)"Value":"([\d,\.]+)[^"]*","Max":"[^"]*","SensorId":"%s"`, id)
-		line("StringIndex=1\nUpdateRate=2\nSubstitute=\",\":\".\"\nMinValue=0\nMaxValue=100\n")
+		c.line("[%s]\nMeasure=WebParser\nURL=%s", name, sensorsURL)
+		c.line(`RegExp=(?s)"Value":"([\d,\.]+)[^"]*","Max":"[^"]*","SensorId":"%s"`, id)
+		c.line("StringIndex=1\nUpdateRate=2\nSubstitute=\",\":\".\"\n")
 		return true
 	}
-	text := func(name string, x, y, fontSize int, color, value string, extra ...string) {
-		line("[%s]\nMeter=String\nX=%d\nY=%d\nFontFace=Segoe UI Variable Text\nFontSize=%d\nFontColor=%s\nAntiAlias=1\nText=%s", name, x, y, fontSize, color, value)
-		for _, e := range extra {
-			line("%s", e)
-		}
-		line("")
-	}
-	const width, section = 280.0, 62.0
-	type gauge struct{ key, label, value, unit, load, extra, extraUnit string }
+	const width, section, inner = 230.0, 66.0, 198.0
+	type gauge struct{ key, label, device, value, unit, load, extra, color string }
 	var gauges []gauge
-	se := view.Sensors
 	if !slices.Contains(card.Hidden, "cpu") {
-		gauges = append(gauges, gauge{"Cpu", "CPU", se.CPUTemp, "°C", se.CPULoad, se.CPUPower, "W"})
+		gauges = append(gauges, gauge{"Cpu", "CPU", se.CPUName, se.CPUTemp, "°C", se.CPULoad, se.CPUPower, "96,165,250,255"})
 	}
 	if !slices.Contains(card.Hidden, "gpu") {
-		gauges = append(gauges, gauge{"Gpu", "GPU", se.GPUTemp, "°C", se.GPULoad, se.GPUPower, "W"})
+		gauges = append(gauges, gauge{"Gpu", "GPU", se.GPUName, se.GPUTemp, "°C", se.GPULoad, se.GPUPower, "74,222,128,255"})
 	}
 	if !slices.Contains(card.Hidden, "ram") {
-		gauges = append(gauges, gauge{"Ram", "RAM", se.RAMLoad, "%", se.RAMLoad, se.RAMUsed, "GB"})
+		gauges = append(gauges, gauge{"Ram", "RAM", "", se.RAMLoad, "%", se.RAMLoad, se.RAMUsed, "192,132,252,255"})
 	}
 	network := !slices.Contains(card.Hidden, "network")
-	height := 40 + section*float64(len(gauges))
+	height := 42 + section*float64(len(gauges))
 	if network {
-		height += 30
+		height += 60
 	}
 
-	line("; Written by WinForge. Changes here are replaced from the Widgets page.")
-	line("[Rainmeter]\nUpdate=1000\nAccurateText=1\nDynamicWindowSize=1\n")
-	line("; Records where the card is, for \"Keep current positions\".\n[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=0\n")
-	line("[Back]\nMeter=Shape\nShape=Rectangle 0,0,%d,%d,%d | Fill Color 18,20,26,215 | StrokeWidth 0", px(width), px(height), px(10))
-	line("Shape2=Rectangle %d,%d,%d,%d,%d | Fill Color %s | StrokeWidth 0\n", px(14), px(14), px(3), px(14), px(2), rgb(card.Accent))
-	text("Title", px(24), px(11), px(11), "255,255,255,245", Sanitize(title, 30), "StringStyle=Bold")
-	y := 38.0
+	c.line("; Written by WinForge. Changes here are replaced from the Widgets page.")
+	c.line("[Rainmeter]\nUpdate=1000\nAccurateText=1\nDynamicWindowSize=1\n")
+	c.line("; Records where the card is, for \"Keep current positions\".\n[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=0\n")
+	c.panel(width, height)
+	title := card.Title
+	if title == "" {
+		title = se.Host
+	}
+	if title == "" {
+		title = view.Title
+	}
+	c.text("Title", 16, 14, 9, 198, rgbSub, strings.ToUpper(Sanitize(title, 30))+"  ·  LIVE", "StringStyle=Bold")
+	if view.Error != "" {
+		c.text("Error", 16, 40, 9, 198, "248,113,113,255", Sanitize(view.Error, 60))
+		return utf16File(c.b.String())
+	}
+	y := 40.0
 	for _, g := range gauges {
-		text(g.key+"Name", px(14), px(y), px(11), "255,255,255,245", g.label, "StringStyle=Bold")
+		c.text(g.key+"Name", 16, y, 12, 0, rgbText, g.label, "StringStyle=Bold")
 		if measure("m"+g.key+"Value", g.value) {
-			text(g.key+"Value", px(width-14), px(y-3), px(14), rgb(card.Accent), "%1 "+g.unit,
-				"MeasureName=m"+g.key+"Value", "StringAlign=Right", "NumOfDecimals=1", "StringStyle=Bold")
+			c.text(g.key+"Value", 214, y-2, 15, 0, g.color, "%1 "+g.unit,
+				"MeasureName=m"+g.key+"Value", "StringAlign=Right", "NumOfDecimals=0", "StringStyle=Bold")
 		}
-		parts, bind := []string{}, []string{}
-		if g.load != "" && g.unit != "%" && measure("m"+g.key+"Load", g.load) {
-			bind = append(bind, "m"+g.key+"Load")
-			parts = append(parts, fmt.Sprintf("%%%d%%", len(bind)))
+		var parts, bind []string
+		add := func(name, id, unit string) {
+			if measure(name, id) {
+				bind = append(bind, name)
+				parts = append(parts, fmt.Sprintf("%%%d%s", len(bind), unit))
+			}
 		}
-		if measure("m"+g.key+"Extra", g.extra) {
-			bind = append(bind, "m"+g.key+"Extra")
-			parts = append(parts, fmt.Sprintf("%%%d %s", len(bind), g.extraUnit))
+		if g.device != "" {
+			parts = append(parts, Sanitize(g.device, 28))
+		}
+		bar, decimals := "m"+g.key+"Load", "NumOfDecimals=0"
+		if g.unit == "%" {
+			bar, decimals = "m"+g.key+"Value", "NumOfDecimals=1"
+			add("m"+g.key+"Extra", g.extra, " "+fmt.Sprintf(word(view.Lang, "ramOf"), se.RAMTotal))
+		} else {
+			add("m"+g.key+"Load", g.load, "%")
+			add("m"+g.key+"Extra", g.extra, " W")
 		}
 		if len(bind) > 0 {
-			names := []string{"MeasureName=" + bind[0], "NumOfDecimals=1"}
+			names := []string{"MeasureName=" + bind[0], decimals}
 			if len(bind) > 1 {
 				names = append(names, "MeasureName2="+bind[1])
 			}
-			text(g.key+"Detail", px(14), px(y+21), px(9), "255,255,255,185", strings.Join(parts, " · "), names...)
-		}
-		bar := "m" + g.key + "Load"
-		if g.unit == "%" {
-			bar = "m" + g.key + "Value"
+			c.text(g.key+"Detail", 16, y+22, 9, 0, rgbSub, strings.Join(parts, "  ·  "), names...)
 		}
 		if g.load != "" {
-			line("[%sBar]\nMeter=Bar\nMeasureName=%s\nBarOrientation=Horizontal\nX=%d\nY=%d\nW=%d\nH=%d\nBarColor=%s\nSolidColor=255,255,255,28\n",
-				g.key, bar, px(14), px(y+42), px(width-28), max(px(5), 3), rgb(card.Accent))
+			c.line("[%sBar]\nMeter=Shape\nX=%s\nY=%s\nShape=Rectangle 0,0,%s,%s,%s | Fill Color 255,255,255,28 | StrokeWidth 0", g.key, c.n(16), c.n(y+42), c.n(inner), c.n(6), c.n(3))
+			c.line("Shape2=Rectangle 0,0,(%s*Clamp([%s],0,100)/100),%s,%s | Fill Color %s | StrokeWidth 0\nDynamicVariables=1\n", c.n(inner), bar, c.n(6), c.n(3), g.color)
 		}
 		y += section
 	}
 	if network {
-		line("[mNetIn]\nMeasure=NetIn\nInterface=Best\n\n[mNetOut]\nMeasure=NetOut\nInterface=Best\n")
-		text("Down", px(14), px(y), px(10), "255,255,255,185", "▼ %1B/s", "MeasureName=mNetIn", "AutoScale=1k", "NumOfDecimals=1")
-		text("Up", px(width-14), px(y), px(10), "255,255,255,185", "▲ %1B/s", "MeasureName=mNetOut", "AutoScale=1k", "NumOfDecimals=1", "StringAlign=Right")
+		c.line("[mNetIn]\nMeasure=NetIn\nInterface=Best\n\n[mNetOut]\nMeasure=NetOut\nInterface=Best\n")
+		c.text("NetName", 16, y, 12, 0, rgbText, word(view.Lang, "network"), "StringStyle=Bold")
+		c.text("NetDown", 16, y+24, 10, 0, "251,146,60,255", "▼  %1B/s", "MeasureName=mNetIn", "AutoScale=1", "NumOfDecimals=1")
+		c.text("NetUp", 214, y+24, 10, 0, rgbSub, "▲  %1B/s", "MeasureName=mNetOut", "StringAlign=Right", "AutoScale=1", "NumOfDecimals=1")
 	}
-	return utf16File(b.String())
+	return utf16File(c.b.String())
 }

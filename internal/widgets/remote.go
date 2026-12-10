@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -112,12 +114,10 @@ func (s Sources) github(ctx context.Context, card Card, lang string) (View, erro
 	if err != nil {
 		return view, err
 	}
-	view.Summary = fmt.Sprintf(word(lang, "openPRs"), len(prs))
-	if len(prs) > 0 {
-		view.Items = append(view.Items, Item{Title: "— Pull requests —"})
-	}
+	view.MoreHead, view.MoreHeadColor = strconv.Itoa(len(prs)), card.Accent
 	for _, p := range prs {
-		view.Items = append(view.Items, Item{Title: p.Title, Detail: fmt.Sprintf("%s · %d", p.Repository.NameWithOwner, p.Number), Color: blue, Open: p.URL})
+		_, name, _ := strings.Cut(p.Repository.NameWithOwner, "/")
+		view.More = append(view.More, Item{Title: fmt.Sprintf("%s No.%d %s", name, p.Number, p.Title), Open: p.URL})
 	}
 	return view, nil
 }
@@ -129,9 +129,13 @@ func (s Sources) reviews(ctx context.Context, card Card, lang string) (View, err
 		return view, err
 	}
 	slices.SortStableFunc(prs, func(a, b pullRequest) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	view.Summary = fmt.Sprintf(word(lang, "waiting"), len(prs))
+	view.Head, view.HeadColor = fmt.Sprintf(word(lang, "waitingHead"), len(prs)), amber
+	if len(prs) == 0 {
+		view.Head, view.HeadColor = word(lang, "upToDate"), green
+	}
 	for _, p := range prs {
-		detail := fmt.Sprintf("%s · %d · %s", p.Repository.NameWithOwner, p.Number, p.Author.Login)
+		_, name, _ := strings.Cut(p.Repository.NameWithOwner, "/")
+		detail := fmt.Sprintf("%s/%d  ·  %s", name, p.Number, p.Author.Login)
 		color := amber
 		if p.IsDraft {
 			color = grey
@@ -204,7 +208,33 @@ func (s Sources) runners(ctx context.Context, card Card, lang string) (View, err
 		view.Items = append(view.Items, item)
 	}
 	view.Summary = fmt.Sprintf(word(lang, "runners"), online, len(view.Items), busy)
+	view.Head, view.HeadColor = word(lang, "allOnline"), green
+	if online < len(view.Items) {
+		view.Head, view.HeadColor = fmt.Sprintf(word(lang, "someOffline"), len(view.Items)-online), red
+	}
 	return view, nil
+}
+
+// megabytes reads docker's "12.5MiB" or "1.2GiB".
+func megabytes(text string) float64 {
+	text = strings.TrimSpace(text)
+	for _, u := range []struct {
+		suffix string
+		factor float64
+	}{{"GiB", 1024}, {"MiB", 1}, {"KiB", 1.0 / 1024}, {"B", 1.0 / (1024 * 1024)}} {
+		if number, ok := strings.CutSuffix(text, u.suffix); ok {
+			v, _ := strconv.ParseFloat(number, 64)
+			return v * u.factor
+		}
+	}
+	return 0
+}
+
+func memory(mb float64) string {
+	if mb >= 1024 {
+		return fmt.Sprintf("%.1f GB", mb/1024)
+	}
+	return fmt.Sprintf("%.0f MB", mb)
 }
 
 func (s Sources) docker(ctx context.Context, card Card, lang string) (View, error) {
@@ -213,11 +243,36 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	if err != nil {
 		return view, err
 	}
+	images, unhealthy := map[string]string{}, map[string]bool{}
+	list, _ := s.Run(ctx, "docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}")
+	for _, c := range rows(list, 3) {
+		images[c[0]], unhealthy[c[0]] = c[1], strings.Contains(c[2], "unhealthy")
+	}
+	type container struct {
+		name     string
+		cpu, mem float64
+	}
+	var all []container
+	var cpu, mem float64
 	for _, c := range rows(out, 3) {
 		used, _, _ := strings.Cut(c[2], "/")
-		view.Items = append(view.Items, Item{Title: c[0], Detail: "CPU " + c[1], Right: strings.TrimSpace(used), Color: green})
+		percent, _ := strconv.ParseFloat(strings.TrimSuffix(c[1], "%"), 64)
+		all = append(all, container{c[0], percent, megabytes(used)})
+		cpu, mem = cpu+percent, mem+megabytes(used)
 	}
-	view.Summary = fmt.Sprintf(word(lang, "containers"), len(view.Items))
+	slices.SortStableFunc(all, func(a, b container) int { return cmp.Compare(b.mem, a.mem) })
+	for _, c := range all {
+		color := green
+		if unhealthy[c.name] {
+			color = red
+		}
+		view.Items = append(view.Items, Item{Title: c.name, Detail: images[c.name], Right: fmt.Sprintf("%.1f%%   %s", c.cpu, memory(c.mem)), Color: color})
+	}
+	view.Head, view.HeadColor = word(lang, "running"), green
+	view.Summary = fmt.Sprintf("%d up  ·  CPU %.1f%%  ·  %s", len(all), cpu, memory(mem))
+	if len(all) > card.Rows {
+		view.Note = fmt.Sprintf(word(lang, "moreContainers"), len(all)-card.Rows)
+	}
 	if card.HideUsage {
 		return view, nil
 	}
@@ -225,12 +280,24 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	if err != nil {
 		return view, err
 	}
-	// Disk usage follows the containers, which scroll.
-	var disk []Item
+	byType := map[string][]string{}
 	for _, u := range rows(usage, 3) {
-		disk = append(disk, Item{Title: u[0], Detail: fmt.Sprintf(word(lang, "reclaimable"), u[2]), Right: u[1], Color: blue})
+		byType[u[0]] = u
 	}
-	view.Items = append(view.Items, disk...)
+	field := func(kind string, i int) string {
+		if row := byType[kind]; i < len(row) {
+			return row[i]
+		}
+		return "–"
+	}
+	ids, _ := s.Run(ctx, "docker", "images", "-q")
+	reclaimable, _, _ := strings.Cut(field("Images", 2), " ")
+	view.More = []Item{
+		{Title: fmt.Sprintf(word(lang, "images"), len(strings.Fields(ids))), Right: field("Images", 1),
+			Detail: fmt.Sprintf(word(lang, "reclaimable"), reclaimable)},
+		{Title: word(lang, "volumes"), Right: field("Local Volumes", 1)},
+		{Title: word(lang, "cache"), Right: field("Build Cache", 1)},
+	}
 	return view, nil
 }
 
@@ -238,6 +305,7 @@ func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
 	if !card.HideClaude && s.ClaudeDir != "" {
 		var today, week int
+		var latest time.Time
 		now := s.Now()
 		midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		_ = filepath.WalkDir(s.ClaudeDir, func(path string, d fs.DirEntry, err error) error {
@@ -255,6 +323,9 @@ func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {
 			}
 			// Only the file's date is read, never its content.
 			if info, err := d.Info(); err == nil {
+				if info.ModTime().After(latest) {
+					latest = info.ModTime()
+				}
 				if info.ModTime().After(midnight) {
 					today++
 				}
@@ -264,7 +335,15 @@ func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {
 			}
 			return nil
 		})
-		view.Summary = fmt.Sprintf(word(lang, "claude"), today, week)
+		view.More = []Item{{Title: word(lang, "today"), Right: strconv.Itoa(today)}, {Title: word(lang, "week"), Right: strconv.Itoa(week)}}
+		view.MoreHeadColor, view.Note = card.Accent, word(lang, "localOnly")
+		switch {
+		case latest.IsZero():
+		case now.Sub(latest) < 10*time.Minute:
+			view.MoreHead = word(lang, "now")
+		default:
+			view.MoreHead = s.ago(latest)
+		}
 	}
 	if card.HideOllama {
 		return view, nil
@@ -284,10 +363,14 @@ func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {
 	}
 	installed, err := read("tags")
 	if err != nil {
-		view.Items = append(view.Items, Item{Title: "Ollama", Right: "offline", Color: red})
+		view.Head, view.HeadColor = word(lang, "offline"), red
 		return view, nil
 	}
 	running, _ := read("ps")
+	view.Head, view.HeadColor = word(lang, "idle"), green
+	if len(running.Models) > 0 {
+		view.Head, view.HeadColor = word(lang, "active"), amber
+	}
 	for _, m := range installed.Models {
 		item := Item{Title: m.Name, Right: size(m.Size), Color: grey}
 		for _, r := range running.Models {

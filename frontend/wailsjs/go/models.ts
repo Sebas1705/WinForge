@@ -316,6 +316,7 @@ export namespace catalog {
 	    extends?: string[];
 	    apps?: ProfileApp[];
 	    recipes?: string[];
+	    widgets?: widgets.Config;
 	
 	    static createFrom(source: any = {}) {
 	        return new Profile(source);
@@ -330,6 +331,7 @@ export namespace catalog {
 	        this.extends = source["extends"];
 	        this.apps = this.convertValues(source["apps"], ProfileApp);
 	        this.recipes = source["recipes"];
+	        this.widgets = this.convertValues(source["widgets"], widgets.Config);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2736,6 +2738,7 @@ export namespace main {
 	    extends?: string[];
 	    apps?: catalog.ProfileApp[];
 	    recipes?: string[];
+	    widgets?: widgets.Config;
 	    builtin: boolean;
 	    resolved: string[];
 	    resolvedRecipes: string[];
@@ -2754,6 +2757,7 @@ export namespace main {
 	        this.extends = source["extends"];
 	        this.apps = this.convertValues(source["apps"], catalog.ProfileApp);
 	        this.recipes = source["recipes"];
+	        this.widgets = this.convertValues(source["widgets"], widgets.Config);
 	        this.builtin = source["builtin"];
 	        this.resolved = source["resolved"];
 	        this.resolvedRecipes = source["resolvedRecipes"];
