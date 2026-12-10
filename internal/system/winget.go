@@ -13,6 +13,9 @@ import (
 // exportFile is the subset of `winget export` output WinForge reads.
 type exportFile struct {
 	Sources []struct {
+		SourceDetails struct {
+			Name string `json:"Name"`
+		} `json:"SourceDetails"`
 		Packages []struct {
 			PackageIdentifier string `json:"PackageIdentifier"`
 			Version           string `json:"Version"`
@@ -20,18 +23,35 @@ type exportFile struct {
 	} `json:"Sources"`
 }
 
-// ParseWingetExport turns `winget export --include-versions` JSON into a map
-// of lower-cased PackageIdentifier to version.
-func ParseWingetExport(b []byte) (map[string]string, error) {
+// ExportedPackage is one package of a `winget export`, with the source it came from.
+type ExportedPackage struct{ ID, Source, Version string }
+
+// ParseWingetPackages lists the packages of `winget export --include-versions`
+// JSON, with the identifier as winget writes it.
+func ParseWingetPackages(b []byte) ([]ExportedPackage, error) {
 	var f exportFile
 	if err := json.Unmarshal(b, &f); err != nil {
 		return nil, fmt.Errorf("parse winget export: %w", err)
 	}
-	out := map[string]string{}
+	var out []ExportedPackage
 	for _, s := range f.Sources {
 		for _, p := range s.Packages {
-			out[strings.ToLower(p.PackageIdentifier)] = p.Version
+			out = append(out, ExportedPackage{ID: p.PackageIdentifier, Source: s.SourceDetails.Name, Version: p.Version})
 		}
+	}
+	return out, nil
+}
+
+// ParseWingetExport turns `winget export --include-versions` JSON into a map
+// of lower-cased PackageIdentifier to version.
+func ParseWingetExport(b []byte) (map[string]string, error) {
+	packages, err := ParseWingetPackages(b)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, p := range packages {
+		out[strings.ToLower(p.ID)] = p.Version
 	}
 	return out, nil
 }
