@@ -13,9 +13,9 @@ const (
 )
 
 type Item struct {
-	ID, Name                   string
-	Kind                       Kind
-	Target, Args, Exe, Company string
+	ID, Name                         string
+	Kind                             Kind
+	Target, Args, Exe, Company, Link string
 }
 
 type Source func() ([]Item, error)
@@ -48,6 +48,8 @@ func Dedupe(items []Item) []Item {
 			}
 			first.Exe = cmp.Or(first.Exe, item.Exe)
 			first.Company = cmp.Or(first.Company, item.Company)
+			first.Link = cmp.Or(first.Link, item.Link)
+			first.Link = cmp.Or(first.Link, item.Link)
 			continue
 		}
 		index[item.ID] = len(unique)

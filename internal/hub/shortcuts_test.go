@@ -23,7 +23,7 @@ func TestShortcutItemsDeduplicateByTargetAndArgs(t *testing.T) {
 	}
 	got := hub.ShortcutItems(shortcuts, func(string) bool { return true }, env)
 	want := []hub.Item{
-		{ID: `lnk:%programfiles%\écho™\echo.exe|` + args, Name: "Écho™", Kind: hub.KindShortcut, Target: target, Args: args, Exe: target, Company: "Echo Lab"},
+		{ID: `lnk:%programfiles%\écho™\echo.exe|` + args, Name: "Écho™", Kind: hub.KindShortcut, Target: target, Args: args, Exe: target, Company: "Echo Lab", Link: `X:\Fake Menu\Echo.lnk`},
 		{ID: `lnk:%programfiles%\écho™\echo.exe|--safe`, Name: "Echo Safe Mode", Kind: hub.KindShortcut, Target: target, Args: "--safe", Exe: target},
 	}
 	if !slices.Equal(got, want) {

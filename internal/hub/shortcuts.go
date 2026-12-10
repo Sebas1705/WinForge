@@ -18,43 +18,55 @@ type StoreApp struct {
 	Name, AUMID string
 }
 
-// ShortcutItems filters shortcuts and identifies them by their target and arguments.
+// ShortcutItems filters shortcuts and merges links to the same app.
 func ShortcutItems(shortcuts []Shortcut, exists func(string) bool, env func(string) string) []Item {
 	var items []Item
 	for _, shortcut := range shortcuts {
-		if strings.TrimSpace(shortcut.Name) == "" || IsNoise(shortcut.Name, shortcut.Target) {
-			continue
+		if item, ok := shortcutItem(shortcut, exists, env); ok {
+			items = append(items, item)
 		}
-
-		item := Item{
-			Name:    shortcut.Name,
-			Kind:    KindShortcut,
-			Target:  shortcut.Target,
-			Args:    shortcut.Args,
-			Company: shortcut.Company,
-		}
-		if id, kind := gameShortcut(item.Target); id != "" {
-			item.ID, item.Kind = id, kind
-		} else {
-			if exists != nil && !exists(item.Target) {
-				continue
-			}
-			target := strings.ReplaceAll(item.Target, "\\", "/")
-			if strings.EqualFold(path.Base(target), "explorer.exe") {
-				uri := strings.Trim(strings.TrimSpace(item.Args), `"`)
-				if id, kind := gameShortcut(uri); id != "" {
-					items = append(items, Item{ID: id, Name: item.Name, Kind: kind, Target: uri})
-					continue
-				}
-			}
-			item.ID = "lnk:" + strings.ToLower(Tokenise(item.Target, env)) + "|" + item.Args
-			if strings.EqualFold(path.Ext(target), ".exe") {
-				item.Exe = item.Target
-			}
-		}
-		items = append(items, item)
 	}
 	return Dedupe(items)
+}
+
+func shortcutItem(shortcut Shortcut, exists func(string) bool, env func(string) string) (Item, bool) {
+	if strings.TrimSpace(shortcut.Name) == "" || IsNoise(shortcut.Name, shortcut.Target) {
+		return Item{}, false
+	}
+	item := Item{
+		Name:    shortcut.Name,
+		Kind:    KindShortcut,
+		Target:  shortcut.Target,
+		Args:    shortcut.Args,
+		Company: shortcut.Company,
+		Link:    shortcut.Path,
+	}
+	if strings.TrimSpace(item.Target) == "" {
+		if item.Link == "" || IsNoise(shortcut.Name, item.Link) {
+			return Item{}, false
+		}
+		item.ID = "lnk:" + strings.ToLower(Tokenise(item.Link, env))
+		return item, true
+	}
+	if id, kind := gameShortcut(item.Target); id != "" {
+		item.ID, item.Kind = id, kind
+		return item, true
+	}
+	if exists != nil && !exists(item.Target) {
+		return Item{}, false
+	}
+	target := strings.ReplaceAll(item.Target, "\\", "/")
+	if strings.EqualFold(path.Base(target), "explorer.exe") {
+		uri := strings.Trim(strings.TrimSpace(item.Args), `"`)
+		if id, kind := gameShortcut(uri); id != "" {
+			return Item{ID: id, Name: item.Name, Kind: kind, Target: uri, Link: item.Link}, true
+		}
+	}
+	item.ID = "lnk:" + strings.ToLower(Tokenise(item.Target, env)) + "|" + item.Args
+	if strings.EqualFold(path.Ext(target), ".exe") {
+		item.Exe = item.Target
+	}
+	return item, true
 }
 
 func StoreItems(apps []StoreApp) []Item {
@@ -102,7 +114,7 @@ func IsNoise(name, target string) bool {
 	case ".chm", ".hlp", ".url", ".htm", ".html":
 		return true
 	}
-	return target == "" || strings.HasPrefix(target, "http:") || strings.HasPrefix(target, "https:") ||
+	return strings.HasPrefix(target, "http:") || strings.HasPrefix(target, "https:") ||
 		strings.HasPrefix(target, "ftp:") || noiseWords.MatchString(strings.ToLower(name)) ||
 		noiseWords.MatchString(path.Base(target))
 }

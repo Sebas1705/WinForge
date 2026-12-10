@@ -10,25 +10,27 @@ import (
 )
 
 type App struct {
-	ID, Name, CatalogID string
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	CatalogID string `json:"catalogId"`
 }
 
 type Group struct {
-	Name string
-	Apps []App
+	Name string `json:"name"`
+	Apps []App  `json:"apps"`
 }
 
 type View struct {
-	Groups       []Group
-	Uncatalogued []App
+	Groups       []Group `json:"groups"`
+	Uncatalogued []App   `json:"uncatalogued"`
 }
 
 // Build applies catalog defaults and personal entries to the current inventory.
 func Build(items []Item, matches map[string]string, c *catalog.Catalog, f File) View {
-	var view View
+	view := View{Groups: []Group{}, Uncatalogued: []App{}}
 	grouped := make(map[string][]App)
 	for _, name := range f.Groups {
-		grouped[name] = nil
+		grouped[name] = []App{}
 	}
 	for _, item := range items {
 		entry, hasEntry := f.Entries[item.ID]
@@ -62,4 +64,10 @@ func Build(items []Item, matches map[string]string, c *catalog.Catalog, f File) 
 		view.Groups = append(view.Groups, Group{Name: name, Apps: grouped[name]})
 	}
 	return view
+}
+
+func sortApps(apps []App) {
+	slices.SortFunc(apps, func(a, b App) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.ID, b.ID))
+	})
 }

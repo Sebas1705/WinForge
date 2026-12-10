@@ -18,9 +18,10 @@ type Entry struct {
 }
 
 type File struct {
-	Version int              `json:"version"`
-	Groups  []string         `json:"groups"`
-	Entries map[string]Entry `json:"entries"`
+	Version  int              `json:"version"`
+	Groups   []string         `json:"groups"`
+	Entries  map[string]Entry `json:"entries"`
+	Imported bool             `json:"imported,omitempty"`
 }
 
 // Load reads launcher entries. A missing file starts with an empty set of entries.

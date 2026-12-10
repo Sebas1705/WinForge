@@ -11,3 +11,8 @@ import (
 func Scan(context.Context) ([]Item, error) {
 	return nil, errors.New("Start menu scan is only available on Windows")
 }
+
+func scanInventory() ([]Item, []Folder, error) {
+	items, err := Scan(context.Background())
+	return items, nil, err
+}
