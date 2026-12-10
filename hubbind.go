@@ -1,7 +1,13 @@
 package main
 
 import (
+	"errors"
+	"log"
+	"os"
+	"os/exec"
 	"path/filepath"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/Sebas1705/WinForge/internal/hub"
 )
@@ -22,7 +28,56 @@ func (a *App) HubView() hub.View { return a.hubService().View() }
 
 func (a *App) HubRefresh() error { return a.hubService().Refresh() }
 
-func (a *App) HubLaunch(id string) error { return a.hubService().Launch(id) }
+func (a *App) refreshHub() {
+	if !a.hubRefresh.TryLock() {
+		return
+	}
+	defer a.hubRefresh.Unlock()
+	if err := a.HubRefresh(); err != nil {
+		log.Printf("winforge: hub refresh: %v", err)
+	}
+}
+
+func (a *App) HubLaunch(id string) error {
+	if err := a.hubService().Launch(id); err != nil {
+		return err
+	}
+	a.HubHide()
+	return nil
+}
+
+func (a *App) HubHide() {
+	if a.hubMode && a.ctx != nil {
+		runtime.WindowHide(a.ctx)
+	}
+}
+
+func (a *App) HubOpenMain() error {
+	err := hub.SendPipe("main", "show")
+	if errors.Is(err, hub.ErrPipeUnavailable) {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(exe, hub.LauncherURL)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		hub.AllowForeground(uint32(cmd.Process.Pid))
+		_ = cmd.Process.Release()
+	} else if err != nil {
+		return err
+	}
+	a.HubHide()
+	return nil
+}
+
+// HubProblem gives the interface a code to localize, or an empty string when the hotkey works.
+func (a *App) HubProblem() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.hubProblem
+}
 
 func (a *App) HubSave(entries map[string]hub.Entry, groups []string) error {
 	return a.hubService().SaveEntries(entries, groups)

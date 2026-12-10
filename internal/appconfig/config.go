@@ -1,5 +1,4 @@
-// Package appconfig holds the few settings that live on disk next to the profiles rather than in the
-// window: today, where the profiles are kept.
+// Package appconfig holds the settings shared by WinForge's processes.
 package appconfig
 
 import (
@@ -14,7 +13,16 @@ import (
 type Config struct {
 	// ProfilesDir is a folder the person picked for their profiles, for example one inside OneDrive.
 	// Empty means %AppData%\WinForge\profiles.
-	ProfilesDir string `json:"profilesDir,omitempty"`
+	ProfilesDir string      `json:"profilesDir,omitempty"`
+	Hub         HubSettings `json:"hub,omitzero"`
+}
+
+// HubSettings keeps launcher preferences shared by the main and launcher windows.
+type HubSettings struct {
+	Enabled  bool   `json:"enabled"`
+	Hotkey   string `json:"hotkey,omitempty"`
+	Language string `json:"language,omitempty"`
+	Theme    string `json:"theme,omitempty"`
 }
 
 // Store keeps the config in one JSON file, written atomically.

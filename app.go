@@ -98,9 +98,12 @@ type App struct {
 	// The offline kit: the kit last opened and the task that is running (offlinekitbind.go).
 	kit kitState
 
-	hubOnce sync.Once
-	hub     *hub.Service
-	hubMode bool
+	hubOnce           sync.Once
+	hubRefresh        sync.Mutex
+	hub               *hub.Service
+	hubMode           bool
+	hubProblem        string
+	launcherRequested bool
 }
 
 func NewApp() *App {
@@ -117,7 +120,6 @@ func NewApp() *App {
 		}
 	}
 	app := newApp(cat, profile.DefaultStore, install.DefaultPendingStore)
-	app.hubMode = len(os.Args) > 1 && os.Args[1] == "hub"
 	if c, err := appconfig.DefaultStore(); err != nil {
 		log.Printf("winforge: config: %v", err)
 	} else {
@@ -209,11 +211,7 @@ func (a *App) clearPending() error {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	if a.hubMode {
-		go func() {
-			if err := a.HubRefresh(); err != nil {
-				log.Printf("winforge: hub refresh: %v", err)
-			}
-		}()
+		go a.refreshHub()
 	}
 }
 

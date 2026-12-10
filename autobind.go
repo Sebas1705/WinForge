@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Sebas1705/WinForge/internal/hub"
 	"github.com/Sebas1705/WinForge/internal/sched"
 	"github.com/Sebas1705/WinForge/internal/system"
 )
@@ -226,9 +227,14 @@ func (a *App) AutoSetLanguage(lang string) error {
 	return sched.SaveLanguage(dir, lang, true)
 }
 
-// LaunchTarget is the page a link or a notification asked WinForge to open: "updates", or "" for
-// the normal start. Only the one known link is understood.
+// LaunchTarget is the page a link or a notification asked WinForge to open.
 func (a *App) LaunchTarget() string {
+	a.mu.Lock()
+	requested := a.launcherRequested
+	a.mu.Unlock()
+	if requested {
+		return "launcher"
+	}
 	args := a.sched.args
 	if args == nil && len(os.Args) > 1 {
 		args = os.Args[1:]
@@ -238,8 +244,11 @@ func (a *App) LaunchTarget() string {
 
 func launchTargetFrom(args []string) string {
 	for _, arg := range args {
-		if strings.EqualFold(strings.TrimRight(arg, "/"), sched.LaunchUpdates) {
+		switch strings.ToLower(strings.TrimRight(arg, "/")) {
+		case sched.LaunchUpdates:
 			return "updates"
+		case hub.LauncherURL:
+			return "launcher"
 		}
 	}
 	return ""
