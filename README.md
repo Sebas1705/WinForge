@@ -40,6 +40,10 @@ WinForge scans the PC, shows which apps of a **curated catalog** are installed, 
 - **Made to be scanned, not read**: a store-style catalog of icon cards (grid or list), profiles as cards with their apps' icons and a progress ring, quick-start tiles and a "popular" shelf on the home screen, a health score with one card per area, short plain-language descriptions in Spanish and English for ~100 popular apps and every built-in profile, "?" help bubbles, and a three-screen first-run guide.
 - **Simple or advanced**: simple (the default) hides ids, versions, publishers' links, logs and script/winget exports; advanced shows them. Switch in the sidebar.
 
+## App Hub
+
+App Hub is a keyboard launcher for finding and opening installed apps and games. It is off by default. Enable it in Settings to start it at sign-in. Its default global shortcut is **Ctrl+Shift+Space**, which takes that combination away from VS Code and JetBrains IDEs while the Hub is running. You can change the shortcut in Settings.
+
 ## Trust model
 
 | Thing | Where it lives | Can it run code? |

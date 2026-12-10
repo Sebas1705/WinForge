@@ -34,6 +34,18 @@ Unicode true
 ####
 !include "wails_tools.nsh"
 
+!define HUB_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define HUB_RUN_VALUE "WinForge Hub"
+
+!macro StopAppHub executable
+    ClearErrors
+    ExecWait '"${executable}" hub --quit' $1
+    ${If} ${Errors}
+    ${OrIf} $1 != "0"
+        Abort "WinForge Hub could not be stopped."
+    ${EndIf}
+!macroend
+
 # The version information for this two must consist of 4 parts
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion    "${INFO_PRODUCTVERSION}.0"
@@ -92,6 +104,14 @@ Section
 
     !insertmacro wails.webview2runtime
 
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        # Use the bundled command so upgrades from versions without Hub support can quit safely.
+        InitPluginsDir
+        SetOutPath "$PLUGINSDIR"
+        !insertmacro wails.files
+        !insertmacro StopAppHub "$PLUGINSDIR\${PRODUCT_EXECUTABLE}"
+    ${EndIf}
+
     SetOutPath $INSTDIR
 
     !insertmacro wails.files
@@ -109,10 +129,28 @@ Section
     !insertmacro wails.associateCustomProtocols
 
     !insertmacro wails.writeUninstaller
+
+    ReadRegStr $0 HKCU "${HUB_RUN_KEY}" "${HUB_RUN_VALUE}"
+    ${If} $0 != ""
+        WriteRegStr HKCU "${HUB_RUN_KEY}" "${HUB_RUN_VALUE}" '$\"$INSTDIR\${PRODUCT_EXECUTABLE}$\" hub'
+        # Ask the desktop shell (SWC_DESKTOP = 8) to start the Hub with the user's token.
+        nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; $$desktop = (New-Object -ComObject Shell.Application).Windows().Item([uint32]8); $$desktop.Document.Application.ShellExecute((Join-Path $$PWD.Path '${PRODUCT_EXECUTABLE}'), 'hub', $$PWD.Path, 'open', 1)"`
+        Pop $0
+        ${If} $0 != "0"
+            DetailPrint "WinForge Hub could not be restarted."
+        ${EndIf}
+    ${EndIf}
+    ClearErrors
 SectionEnd
 
 Section "uninstall"
     !insertmacro wails.setShellContext
+
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        !insertmacro StopAppHub "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${EndIf}
+    DeleteRegValue HKCU "${HUB_RUN_KEY}" "${HUB_RUN_VALUE}"
+    ClearErrors
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 

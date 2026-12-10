@@ -114,11 +114,11 @@ func (a *App) SetProfilesFolder(dir string, copyExisting bool) (FolderChange, er
 		change.Copied, change.Skipped = copied, skipped
 	}
 	// Choosing the default folder is going back to the default, not a custom folder that happens to match.
-	cfg := appconfig.Config{ProfilesDir: dir}
+	configuredDir := dir
 	if def, err := a.defaultProfileStore(); err == nil && profile.SameDir(def.Dir, dir) {
-		cfg = appconfig.Config{}
+		configuredDir = ""
 	}
-	if err := a.config.Save(cfg); err != nil {
+	if err := a.config.Save(appconfig.Config{ProfilesDir: configuredDir}); err != nil {
 		return FolderChange{}, err
 	}
 	a.mu.Lock()

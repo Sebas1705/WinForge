@@ -11,6 +11,8 @@ import {winfeatures} from '../models';
 import {healthhistory} from '../models';
 import {history} from '../models';
 import {install} from '../models';
+import {hub} from '../models';
+import {appconfig} from '../models';
 import {offlinekit} from '../models';
 import {privacy} from '../models';
 import {services} from '../models';
@@ -108,6 +110,36 @@ export function HistoryRollback(arg1:string,arg2:boolean):Promise<void>;
 
 export function HistoryRollbackPlan(arg1:string):Promise<install.Plan>;
 
+export function HubEditView():Promise<hub.EditView>;
+
+export function HubHide():Promise<void>;
+
+export function HubIcon(arg1:string):Promise<string>;
+
+export function HubImport():Promise<void>;
+
+export function HubImportAvailable():Promise<boolean>;
+
+export function HubLaunch(arg1:string):Promise<void>;
+
+export function HubOpenMain():Promise<void>;
+
+export function HubProblem():Promise<string>;
+
+export function HubRefresh():Promise<void>;
+
+export function HubSave(arg1:Record<string, hub.Entry>,arg2:Array<string>):Promise<void>;
+
+export function HubSetEnabled(arg1:boolean):Promise<void>;
+
+export function HubSetHotkey(arg1:string):Promise<void>;
+
+export function HubSetPreferences(arg1:string,arg2:string):Promise<void>;
+
+export function HubSettings():Promise<appconfig.HubSettings>;
+
+export function HubView():Promise<hub.View>;
+
 export function IgnoreUpdate(arg1:string,arg2:string,arg3:number):Promise<Array<main.UpgradeInfo>>;
 
 export function ImportCode(arg1:string):Promise<main.ImportResult>;
@@ -139,6 +171,8 @@ export function LaunchTarget():Promise<string>;
 export function LeftoversFind(arg1:string):Promise<main.LeftoversResult>;
 
 export function LeftoversRecycle(arg1:Array<string>):Promise<main.LeftoversRecycleResult>;
+
+export function Mode():Promise<string>;
 
 export function OpenGameFolder(arg1:string):Promise<void>;
 

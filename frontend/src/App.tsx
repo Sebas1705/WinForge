@@ -25,6 +25,7 @@ import {trackHealth} from "./lib/healthTasks";
 import {Health} from "./views/Health";
 import {Backup} from "./views/Backup";
 import {Games} from "./views/Games";
+import {LauncherSetup} from "./views/LauncherSetup";
 import {Developer} from "./views/Developer";
 import {Privacy} from "./views/Privacy";
 import {Startup} from "./views/Startup";
@@ -35,7 +36,7 @@ import {Profiles} from "./views/Profiles";
 import {historyError} from "./views/History";
 import {Updates} from "./views/Updates";
 
-type Tab = "home" | "profiles" | "catalog" | "updates" | "health" | "backup" | "games" | "storage" | "startup" | "developer" | "privacy" | "uninstall";
+type Tab = "home" | "profiles" | "catalog" | "updates" | "health" | "backup" | "games" | "storage" | "startup" | "developer" | "privacy" | "uninstall" | "launcher";
 
 interface Runner {
     /** Called when the person confirms the plan. */
@@ -52,7 +53,7 @@ interface Runner {
 // Go names runs that have no profile by what they do; show that in the person's language.
 const pendingTitle = (title: string) => (title === "updates" ? t("run.updateTitle") : title === "uninstall" ? t("detail.uninstall") : title);
 
-const NAV_ICON: Record<Tab, IconName> = {home: "home", profiles: "layers", catalog: "grid", updates: "download", health: "pulse", backup: "archive", games: "gamepad", storage: "disk", startup: "rocket", developer: "code", privacy: "lock", uninstall: "trash"};
+const NAV_ICON: Record<Tab, IconName> = {home: "home", profiles: "layers", catalog: "grid", updates: "download", health: "pulse", backup: "archive", games: "gamepad", storage: "disk", startup: "rocket", developer: "code", privacy: "lock", uninstall: "trash", launcher: "grid"};
 
 function tourSeen(): boolean {
     try { return localStorage.getItem("winforge.tour") === "1"; } catch { return true; }
@@ -111,7 +112,28 @@ export default function App() {
     // The scheduled run has no window: it words its notification in the language kept here, and a click on
     // that notification starts WinForge with a link that opens the Updates page.
     useEffect(() => { api.AutoSetLanguage(resolveLang(settings.language, navigator.language)).catch(() => { /* only matters once the schedule is on */ }); }, [settings.language]);
-    useEffect(() => { api.LaunchTarget().then((target) => { if (target === "updates") go("updates"); }).catch(() => { /* a normal start */ }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const preferenceWrite = useRef(Promise.resolve());
+    useEffect(() => {
+        preferenceWrite.current = preferenceWrite.current
+            .then(() => api.HubSetPreferences(settings.language, settings.theme))
+            .catch(() => { /* The main window keeps its local preferences. */ });
+    }, [settings.language, settings.theme]);
+    useEffect(() => {
+        let pending = true;
+        const open = (target: string) => {
+            if (target === "launcher") {
+                setShowTour(false);
+                setShowSettings(false);
+                setShowPalette(false);
+                go(target);
+            } else if (target === "updates") {
+                go(target);
+            }
+        };
+        const off = on.launchTarget((target) => { pending = false; open(target); });
+        void api.LaunchTarget().then((target) => { if (pending) open(target); }).catch(() => {});
+        return () => { pending = false; off(); };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const toastTimer = useRef<number>(0);
     const say = useCallback((m: string) => {
@@ -570,6 +592,7 @@ export default function App() {
         ["privacy", t("nav.privacy"), null],
         ["uninstall", t("nav.uninstall"), null],
         ["games", t("nav.games"), null],
+        ["launcher", t("hub.nav"), null],
         ["backup", t("nav.backup"), null],
     ];
 
@@ -673,7 +696,7 @@ export default function App() {
                 )}
 
                 <main>
-                    {!state ? <div className="pad"><h2>{t("rail.scanning")}</h2><ScanProgress kind="pc" current={scanStep.pc ?? null}/></div> : tab === "home" ? (
+                    {tab === "launcher" ? <LauncherSetup/> : !state ? <div className="pad"><h2>{t("rail.scanning")}</h2><ScanProgress kind="pc" current={scanStep.pc ?? null}/></div> : tab === "home" ? (
                         <Home apps={state.apps} profiles={state.profiles} featured={state.featured ?? []} upgrades={pending} upgradesBusy={upgradesBusy}
                               health={health} onOpenHealth={() => go("health")} onOpenPopular={() => { setCategory(POPULAR); setTab("catalog"); }}
                               onInstallApp={(a) => void startProfile(selectionProfile([a.id], a.name))} onDetail={setDetail}
@@ -728,6 +751,7 @@ export default function App() {
                               onScript={() => runner?.profile && api.ExportScript(runner.profile).then((p) => p && say(t("toast.savedTo", {path: p}))).catch((e) => say(errText(e)))}
                               onCopy={() => void copyLog()} onRetry={() => void resume(false)} onRetryAdmin={() => void retryAdmin()}/>}
             {showSettings && <SettingsDialog value={settings} onChange={setSettings} version={state?.version ?? ""}
+                                             onLauncher={() => { setShowSettings(false); go("launcher"); }}
                                              onCheck={() => void checkUpdate(true)} onClose={() => setShowSettings(false)}
                                              folder={folder} onChangeFolder={() => void pickFolder()} onResetFolder={() => void resetFolder()}/>}
             {pendingFolder && (

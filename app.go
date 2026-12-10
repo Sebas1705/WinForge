@@ -19,6 +19,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/envdoctor"
 	"github.com/Sebas1705/WinForge/internal/health"
 	"github.com/Sebas1705/WinForge/internal/history"
+	"github.com/Sebas1705/WinForge/internal/hub"
 	"github.com/Sebas1705/WinForge/internal/install"
 	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/privacy"
@@ -96,6 +97,13 @@ type App struct {
 	assistantExe func() (string, error)
 	// The offline kit: the kit last opened and the task that is running (offlinekitbind.go).
 	kit kitState
+
+	hubOnce           sync.Once
+	hubRefresh        sync.Mutex
+	hub               *hub.Service
+	hubMode           bool
+	hubProblem        string
+	launcherRequested bool
 }
 
 func NewApp() *App {
@@ -200,7 +208,12 @@ func (a *App) clearPending() error {
 	return a.pending.Clear()
 }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	if a.hubMode {
+		go a.refreshHub()
+	}
+}
 
 // scanStep tells the UI which stage of a scan ("pc" or "health") just began.
 func (a *App) scanStep(scan, step string) {

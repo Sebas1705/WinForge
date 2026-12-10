@@ -53,8 +53,8 @@ func SameDir(a, b string) bool {
 	return a == b
 }
 
-// CopyTo copies the stored profiles into another folder. A file that is already there is left
-// as it is, never overwritten: the other folder may hold newer work from another PC.
+// CopyTo copies stored profiles and launcher entries into another folder.
+// It preserves existing files, which may hold newer work from another PC.
 func (s *Store) CopyTo(dst string) (copied, skipped int, err error) {
 	if err := CheckDir(dst); err != nil {
 		return 0, 0, err
@@ -75,15 +75,40 @@ func (s *Store) CopyTo(dst string) (copied, skipped int, err error) {
 			skipped++
 			continue
 		}
-		if err := copyFile(filepath.Join(s.Dir, e.Name()), target); err != nil {
+		if err := copyFile(filepath.Join(s.Dir, e.Name()), target, os.Rename); err != nil {
 			return copied, skipped, err
 		}
 		copied++
 	}
-	return copied, skipped, nil
+
+	src := filepath.Join(s.Dir, "hub", "apps.json")
+	if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+		return copied, skipped, nil
+	} else if err != nil {
+		return copied, skipped, err
+	}
+	target := filepath.Join(dst, "hub", "apps.json")
+	if _, err := os.Lstat(target); err == nil {
+		return copied, skipped + 1, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return copied, skipped, err
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return copied, skipped, err
+	}
+	err = copyFile(src, target, publishNewFile)
+	if errors.Is(err, os.ErrExist) {
+		if _, statErr := os.Lstat(target); statErr == nil {
+			return copied, skipped + 1, nil
+		}
+	}
+	if err != nil {
+		return copied, skipped, err
+	}
+	return copied + 1, skipped, nil
 }
 
-func copyFile(src, dst string) error {
+func copyFile(src, dst string, publish func(string, string) error) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -103,7 +128,7 @@ func copyFile(src, dst string) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, dst); err != nil {
+	if err := publish(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

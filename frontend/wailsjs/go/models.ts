@@ -1,3 +1,28 @@
+export namespace appconfig {
+	
+	export class HubSettings {
+	    enabled: boolean;
+	    hotkey: string;
+	    language: string;
+	    theme: string;
+	    problem: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HubSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.hotkey = source["hotkey"];
+	        this.language = source["language"];
+	        this.theme = source["theme"];
+	        this.problem = source["problem"];
+	    }
+	}
+
+}
+
 export namespace battery {
 	
 	export class Battery {
@@ -1321,6 +1346,145 @@ export namespace history {
 	        this.entries = this.convertValues(source["entries"], View);
 	        this.total = source["total"];
 	        this.apps = this.convertValues(source["apps"], AppRef);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace hub {
+	
+	export class App {
+	    id: string;
+	    name: string;
+	    catalogId: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new App(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.catalogId = source["catalogId"];
+	    }
+	}
+	export class Entry {
+	    name: string;
+	    group: string;
+	    hidden: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Entry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.group = source["group"];
+	        this.hidden = source["hidden"];
+	    }
+	}
+	export class Group {
+	    name: string;
+	    apps: App[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Group(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.apps = this.convertValues(source["apps"], App);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class EditView {
+	    groups: Group[];
+	    uncatalogued: App[];
+	    entries: Record<string, Entry>;
+	    problem: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EditView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groups = this.convertValues(source["groups"], Group);
+	        this.uncatalogued = this.convertValues(source["uncatalogued"], App);
+	        this.entries = this.convertValues(source["entries"], Entry, true);
+	        this.problem = source["problem"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	export class View {
+	    groups: Group[];
+	    uncatalogued: App[];
+	
+	    static createFrom(source: any = {}) {
+	        return new View(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groups = this.convertValues(source["groups"], Group);
+	        this.uncatalogued = this.convertValues(source["uncatalogued"], App);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

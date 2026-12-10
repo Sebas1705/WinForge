@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/Sebas1705/WinForge/internal/hub"
 	"github.com/Sebas1705/WinForge/internal/updater"
 )
 
@@ -74,7 +76,9 @@ func (a *App) InstallUpdate() error {
 	// The installer installs machine-wide and carries an elevation manifest,
 	// so CreateProcess would fail; `start` goes through ShellExecute, which
 	// shows the UAC prompt.
-	if err := exec.Command("cmd", "/C", "start", "", path).Start(); err != nil {
+	if err := startUpdateInstaller(hub.StopResident, func() error {
+		return exec.Command("cmd", "/C", "start", "", path).Start()
+	}); err != nil {
 		os.RemoveAll(dir)
 		return err
 	}
@@ -83,4 +87,11 @@ func (a *App) InstallUpdate() error {
 		runtime.Quit(a.ctx)
 	}()
 	return nil
+}
+
+func startUpdateInstaller(stopHub, launch func() error) error {
+	if err := stopHub(); err != nil {
+		return fmt.Errorf("stop WinForge Hub before updating: %w", err)
+	}
+	return launch()
 }

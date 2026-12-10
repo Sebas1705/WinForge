@@ -119,6 +119,38 @@ func TestCopyToAnUnusableFolderChangesNothing(t *testing.T) {
 	}
 }
 
+func TestCopyToCarriesHubEntriesWithoutOverwriting(t *testing.T) {
+	src := &profile.Store{Dir: t.TempDir()}
+	dst := t.TempDir()
+	srcPath := filepath.Join(src.Dir, "hub", "apps.json")
+	dstPath := filepath.Join(dst, "hub", "apps.json")
+	original := `{"version":1,"groups":["Édition ™"],"entries":{}}`
+	existing := `{"version":1,"groups":["Games"],"entries":{}}`
+	if err := os.MkdirAll(filepath.Dir(srcPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(srcPath, []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if copied, skipped, err := src.CopyTo(dst); err != nil || copied != 1 || skipped != 0 {
+		t.Fatalf("copied %d skipped %d: %v", copied, skipped, err)
+	}
+	if got, err := os.ReadFile(dstPath); err != nil || string(got) != original {
+		t.Fatalf("ReadFile = %q, %v; want %q", got, err, original)
+	}
+
+	if err := os.WriteFile(dstPath, []byte(existing), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if copied, skipped, err := src.CopyTo(dst); err != nil || copied != 0 || skipped != 1 {
+		t.Fatalf("copied %d skipped %d: %v", copied, skipped, err)
+	}
+	if got, err := os.ReadFile(dstPath); err != nil || string(got) != existing {
+		t.Fatalf("ReadFile = %q, %v; want %q", got, err, existing)
+	}
+}
+
 func TestAConflictedCopyDoesNotShowTheProfileTwice(t *testing.T) {
 	cat := load(t)
 	dir := t.TempDir()
