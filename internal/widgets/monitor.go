@@ -58,13 +58,9 @@ func findSensors(data []byte) (Sensors, error) {
 	// pick takes the first sensor of one of the devices and the type, preferring the given names.
 	pick := func(devices []string, kind string, names ...string) string {
 		for _, device := range devices {
-			first := ""
 			for _, name := range append(names, "") {
 				for _, n := range all {
 					if strings.HasPrefix(n.SensorID, device) && n.Type == kind && strings.Contains(n.Text, name) {
-						if first == "" {
-							first = n.SensorID
-						}
 						return n.SensorID
 					}
 				}

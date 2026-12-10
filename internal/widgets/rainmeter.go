@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,6 +85,11 @@ func readIni(path string) string {
 	if err != nil {
 		return ""
 	}
+	return decodeText(data)
+}
+
+// decodeText reads the encodings Rainmeter writes its files in.
+func decodeText(data []byte) string {
 	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) {
 		units := make([]uint16, (len(data)-2)/2)
 		for i := range units {
@@ -227,7 +233,7 @@ func (r Rainmeter) Redraw(id string, card Card, view View) error {
 		if err != nil {
 			return nil // never applied: the page does that
 		}
-		if bytes.Equal(old, data) {
+		if bytes.Equal(unscrolled(old), unscrolled(data)) {
 			continue
 		}
 		if err := writeFile(path, data); err != nil {
@@ -239,6 +245,13 @@ func (r Rainmeter) Redraw(id string, card Card, view View) error {
 		return nil
 	}
 	return r.Bang("!Refresh", root+`\`+folders[id])
+}
+
+// A card writes how far each list is scrolled into its own skin; that is not a change of drawing.
+var scrollOffset = regexp.MustCompile(`(?m)^(M?Off)=\d+`)
+
+func unscrolled(data []byte) []byte {
+	return scrollOffset.ReplaceAll([]byte(decodeText(data)), []byte("$1=0"))
 }
 
 // KeepDragged takes over where each card was dragged to, unless the new settings move it.

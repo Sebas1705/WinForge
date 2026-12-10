@@ -86,6 +86,18 @@ func TestACardIsRedrawnOnlyWhenItsDrawingChanges(t *testing.T) {
 	if err := r.Redraw("disks", card, one); err != nil || len(bangs) != 0 {
 		t.Fatal("reloaded an unchanged card", err, bangs)
 	}
+	// The card records its own scrolling in the skin; that must not reload it.
+	ini := filepath.Join(r.dir("disks"), "Disks.ini")
+	scrolled := strings.Replace(readIni(ini), "\r\nOff=0\r\n", "\r\nOff=3\r\n", 1)
+	if err := writeFile(ini, utf16File(strings.ReplaceAll(scrolled, "\r\n", "\n"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Redraw("disks", card, one); err != nil || len(bangs) != 0 {
+		t.Fatal("reloaded a scrolled card", err, bangs)
+	}
+	if !strings.Contains(readIni(ini), "Off=3") {
+		t.Fatal("lost the scroll position")
+	}
 	if err := r.Redraw("disks", card, two); err != nil || len(bangs) != 1 || bangs[0] != `!Refresh WinForge\Disks` {
 		t.Fatal("a new drive did not reload", err, bangs)
 	}
