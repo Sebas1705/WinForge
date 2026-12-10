@@ -192,3 +192,14 @@ func TestMonitorKeepsTheNetworkWhenSensorsAreOff(t *testing.T) {
 		t.Fatal(skin)
 	}
 }
+
+func TestABotAuthorReadsAsTwoWords(t *testing.T) {
+	s := remoteSources(map[string]string{
+		"gh search prs --review-requested": `[{"title":"t","number":7,"repository":{"nameWithOwner":"o/r"},"author":{"login":"dependabot[bot]"}}]`,
+		"gh search prs":                    "[]",
+	})
+	data := decodeText(Data(s.Collect(context.Background(), "reviews", card("reviews"), "en")))
+	if !strings.Contains(data, "dependabot bot") {
+		t.Fatal(data)
+	}
+}

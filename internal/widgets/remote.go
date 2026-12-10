@@ -158,7 +158,7 @@ func (s Sources) reviews(ctx context.Context, card Card, lang string) (View, err
 	}
 	for _, p := range prs {
 		_, name, _ := strings.Cut(p.Repository.NameWithOwner, "/")
-		detail := fmt.Sprintf("%s/%d  ·  %s", name, p.Number, p.Author.Login)
+		detail := fmt.Sprintf("%s/%d  ·  %s", name, p.Number, strings.Replace(p.Author.Login, "[bot]", " bot", 1))
 		color := amber
 		if p.IsDraft {
 			color = grey
