@@ -1,4 +1,4 @@
-import {useEffect, useState, type ChangeEvent} from "react";
+import {useEffect, useRef, useState, type ChangeEvent} from "react";
 import {api} from "../api";
 import {resolveLang, t} from "../lib/i18n";
 import * as prefs from "../lib/settings";
@@ -14,6 +14,10 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+
+    // The summary is below the fold: focusing its button brings it into view.
+    const applyImport = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (preview && !busy) applyImport.current?.focus(); }, [preview, busy]);
 
     async function reload() {
         const next = await api.WidgetsState();
@@ -187,7 +191,7 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                 <p>{t("widgets.importCards", {cards: preview.cards.map((c) => t(`widgets.${c as CardId}`)).join(", ") || "—"})}</p>
                 {preview.missing.length > 0 && <p>{t("widgets.importMissing", {items: preview.missing.join(", ")})}</p>}
                 <div className="hub-setup-actions">
-                    <button type="button" className="primary" onClick={() => void run(async () => {
+                    <button ref={applyImport} type="button" className="primary" onClick={() => void run(async () => {
                         await api.WidgetsImport();
                         setPreview(null);
                         await reload();

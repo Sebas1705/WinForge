@@ -56,6 +56,7 @@ describe("widgets page", () => {
         await user.click(await screen.findByRole("button", {name: "Import…"}));
         expect(await screen.findByText("Not on this PC: Q:")).toBeInTheDocument();
         expect(api.WidgetsImport).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByRole("button", {name: "Replace my settings"})).toHaveFocus());
         await user.click(screen.getByRole("button", {name: "Replace my settings"}));
         await waitFor(() => expect(api.WidgetsImport).toHaveBeenCalled());
     });

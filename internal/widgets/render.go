@@ -125,7 +125,7 @@ func Skin(card Card, view View) []byte {
 		line("")
 	}
 
-	const width, rowHeight, top = 280.0, 36.0, 62.0
+	const width, rowHeight, top = 280.0, 40.0, 66.0
 	height := px(top + rowHeight*float64(card.Rows) + 8)
 	line("; Written by WinForge. Changes here are replaced from the Widgets page.")
 	line("[Rainmeter]\nUpdate=1000\nAccurateText=1\nDynamicWindowSize=1\n")
@@ -135,15 +135,15 @@ func Skin(card Card, view View) []byte {
 	line("[mTick]\nMeasure=Calc\nFormula=Counter %% 60\nIfCondition=mTick=59\nIfTrueAction=[!Refresh]\n")
 	line("[Back]\nMeter=Shape\nShape=Rectangle 0,0,%d,%d,%d | Fill Color 18,20,26,215 | StrokeWidth 0", px(width), height, px(10))
 	line("Shape2=Rectangle %d,%d,%d,%d,%d | Fill Color %s | StrokeWidth 0\n", px(14), px(14), px(3), px(14), px(2), rgb(card.Accent))
-	text("Title", px(24), px(11), px(10), px(170), "255,255,255,245", Sanitize(title, 30), "StringStyle=Bold")
-	text("Status", px(width-14), px(12), px(9), 0, "255,255,255,150", "#Status#", "StringAlign=Right")
-	text("Summary", px(14), px(36), px(9), px(width-28), "255,255,255,185", "#Summary#")
+	text("Title", px(24), px(11), px(11), px(170), "255,255,255,245", Sanitize(title, 30), "StringStyle=Bold")
+	text("Status", px(width-14), px(12), px(10), 0, "255,255,255,150", "#Status#", "StringAlign=Right")
+	text("Summary", px(14), px(38), px(10), px(width-28), "255,255,255,185", "#Summary#")
 	for i := 1; i <= card.Rows; i++ {
 		y := top + rowHeight*float64(i-1)
 		line("[Dot%d]\nMeter=Shape\nShape=Ellipse %d,%d,%d | Fill Color 255,255,255,0 | StrokeWidth 0\n", i, px(17), px(y+9), max(px(3), 2))
-		text(fmt.Sprintf("Name%d", i), px(27), px(y), px(10), px(160), "255,255,255,245", "")
-		text(fmt.Sprintf("Right%d", i), px(width-14), px(y), px(9), 0, "255,255,255,185", "", "StringAlign=Right")
-		text(fmt.Sprintf("Detail%d", i), px(27), px(y+17), px(8), px(width-41), "255,255,255,130", "")
+		text(fmt.Sprintf("Name%d", i), px(27), px(y), px(11), px(160), "255,255,255,245", "")
+		text(fmt.Sprintf("Right%d", i), px(width-14), px(y), px(10), 0, "255,255,255,185", "", "StringAlign=Right")
+		text(fmt.Sprintf("Detail%d", i), px(27), px(y+19), px(9), px(width-41), "255,255,255,140", "")
 		line("[Hit%d]\nMeter=Shape\nShape=Rectangle 0,%d,%d,%d | Fill Color 0,0,0,1 | StrokeWidth 0", i, px(y), px(width), px(rowHeight))
 		line(`LeftMouseUpAction=[!CommandMeasure mScript "Open(%d)"]`, i)
 		line(`MouseScrollUpAction=[!CommandMeasure mScript "Scroll(-1)"]`)
