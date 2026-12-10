@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 )
@@ -133,12 +134,14 @@ func (r Rainmeter) WriteData(id string, view View) error {
 func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) error {
 	cfg = cfg.Normalized()
 	if cfg.AnyOn() {
+		// Reading is the slow part and the cards do not depend on each other.
+		views := collectAll(cfg, collect)
 		for _, id := range IDs {
 			card := cfg.Cards[id]
 			if !card.On {
 				continue
 			}
-			view := collect(id, card)
+			view := views[id]
 			if err := errors.Join(
 				r.WriteData(id, view),
 				writeFile(filepath.Join(r.dir(id), "card.lua"), utf16File(script)),
@@ -190,6 +193,52 @@ func (r Rainmeter) Apply(cfg Config, collect func(id string, card Card) View) er
 		}
 	}
 	return nil
+}
+
+// collectAll reads every card that is on, all at once.
+func collectAll(cfg Config, collect func(id string, card Card) View) map[string]View {
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	views := map[string]View{}
+	for _, id := range IDs {
+		if card := cfg.Cards[id]; card.On {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				view := collect(id, card)
+				mu.Lock()
+				defer mu.Unlock()
+				views[id] = view
+			}()
+		}
+	}
+	wg.Wait()
+	return views
+}
+
+// Redraw rewrites a card already applied whose drawing changed: more drives, a sensor that
+// appeared, or a newer WinForge. Only then is the card reloaded.
+func (r Rainmeter) Redraw(id string, card Card, view View) error {
+	files := map[string][]byte{folders[id] + ".ini": Skin(card, view), "card.lua": utf16File(script)}
+	changed := false
+	for name, data := range files {
+		path := filepath.Join(r.dir(id), name)
+		old, err := os.ReadFile(path)
+		if err != nil {
+			return nil // never applied: the page does that
+		}
+		if bytes.Equal(old, data) {
+			continue
+		}
+		if err := writeFile(path, data); err != nil {
+			return err
+		}
+		changed = true
+	}
+	if !changed || r.Running == nil || !r.Running() {
+		return nil
+	}
+	return r.Bang("!Refresh", root+`\`+folders[id])
 }
 
 // KeepDragged takes over where each card was dragged to, unless the new settings move it.

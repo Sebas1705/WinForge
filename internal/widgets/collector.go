@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 )
@@ -15,11 +16,14 @@ func Collect(ctx context.Context, dir string, r Rainmeter, s Sources) error {
 	if err != nil {
 		return err
 	}
+	views := collectAll(cfg, func(id string, card Card) View { return s.Collect(ctx, id, card, cfg.Language) })
 	for _, id := range IDs {
-		if card := cfg.Cards[id]; card.On {
-			if err := r.WriteData(id, s.Collect(ctx, id, card, cfg.Language)); err != nil {
-				log.Printf("winforge: widget %s: %v", id, err)
-			}
+		view, on := views[id]
+		if !on {
+			continue
+		}
+		if err := errors.Join(r.WriteData(id, view), r.Redraw(id, cfg.Cards[id], view)); err != nil {
+			log.Printf("winforge: widget %s: %v", id, err)
 		}
 	}
 	return nil

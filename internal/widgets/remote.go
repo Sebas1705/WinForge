@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -79,6 +80,34 @@ func (s Sources) pullRequests(ctx context.Context, card Card, lang, who, fields 
 	return slices.DeleteFunc(all, func(p pullRequest) bool { return !wanted(card, p.Repository.NameWithOwner) }), nil
 }
 
+// together runs n independent questions at once.
+func together(n int, ask func(i int)) {
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ask(i)
+		}()
+	}
+	wg.Wait()
+}
+
+// checks is the colour of a repository's latest workflow run.
+func (s Sources) checks(ctx context.Context, repo string) string {
+	var runs []struct{ Status, Conclusion string }
+	out, err := s.Run(ctx, "gh", "run", "list", "-R", repo, "-L", "1", "--json", "conclusion,status")
+	switch {
+	case err != nil || json.Unmarshal([]byte(out), &runs) != nil || len(runs) == 0:
+		return grey
+	case runs[0].Status != "completed":
+		return amber
+	case runs[0].Conclusion == "success":
+		return green
+	}
+	return red
+}
+
 func (s Sources) github(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
 	out, err := s.tool(ctx, lang, "gh", "api", "user/repos?sort=pushed&per_page=50&affiliation=owner,organization_member",
@@ -86,31 +115,22 @@ func (s Sources) github(ctx context.Context, card Card, lang string) (View, erro
 	if err != nil {
 		return view, err
 	}
+	var repos []string
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		repo, pushed, ok := strings.Cut(strings.TrimSpace(line), "\t")
 		if !ok || !wanted(card, repo) || len(view.Items) >= maxRepos {
 			continue
 		}
-		color := grey
-		var runs []struct{ Status, Conclusion string }
-		if checks, err := s.Run(ctx, "gh", "run", "list", "-R", repo, "-L", "1", "--json", "conclusion,status"); err == nil &&
-			json.Unmarshal([]byte(checks), &runs) == nil && len(runs) > 0 {
-			switch {
-			case runs[0].Status != "completed":
-				color = amber
-			case runs[0].Conclusion == "success":
-				color = green
-			default:
-				color = red
-			}
-		}
 		owner, name, _ := strings.Cut(repo, "/")
-		item := Item{Title: name, Detail: owner, Color: color, Open: "https://github.com/" + repo}
+		item := Item{Title: name, Detail: owner, Color: grey, Open: "https://github.com/" + repo}
 		if t, err := time.Parse(time.RFC3339, pushed); err == nil {
 			item.Right = s.ago(t)
 		}
-		view.Items = append(view.Items, item)
+		repos, view.Items = append(repos, repo), append(view.Items, item)
 	}
+	together(len(repos), func(i int) {
+		view.Items[i].Color = s.checks(ctx, repos[i])
+	})
 	prs, err := s.pullRequests(ctx, card, lang, "--author", "repository,title,number,url")
 	if err != nil {
 		return view, err
@@ -158,52 +178,73 @@ func rows(out string, n int) [][]string {
 	return all
 }
 
+// runnerOf is the repository and name a runner container registered with.
+func (s Sources) runnerOf(ctx context.Context, container string) (repo, name string) {
+	// The environment also holds credentials: only these two values are read, nothing is kept or logged.
+	env, _ := s.Run(ctx, "docker", "inspect", container, "--format", "{{range .Config.Env}}{{println .}}{{end}}")
+	var url string
+	for _, line := range strings.Split(env, "\n") {
+		switch key, value, _ := strings.Cut(strings.TrimSpace(line), "="); key {
+		case "REPO_URL":
+			url = value
+		case "RUNNER_NAME":
+			name = value
+		}
+	}
+	repo, ok := strings.CutPrefix(strings.TrimSuffix(url, ".git"), "https://github.com/")
+	if !ok || !repositoryName.MatchString(repo) {
+		return "", name
+	}
+	return repo, name
+}
+
 func (s Sources) runners(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
 	out, err := s.tool(ctx, lang, "docker", "ps", "-a", "--filter", "name=^"+card.Filter, "--format", "{{.Names}}|{{.State}}")
 	if err != nil {
 		return view, err
 	}
+	containers := rows(out, 2)
+	type registration struct{ repo, name string }
+	found := make([]registration, len(containers))
+	together(len(containers), func(i int) {
+		if containers[i][1] == "running" {
+			found[i].repo, found[i].name = s.runnerOf(ctx, containers[i][0])
+		}
+	})
+	var repos []string
+	for _, f := range found {
+		if f.repo != "" && !slices.Contains(repos, f.repo) {
+			repos = append(repos, f.repo)
+		}
+	}
+	lists := make([]string, len(repos))
+	together(len(repos), func(i int) {
+		lists[i], _ = s.Run(ctx, "gh", "api", "repos/"+repos[i]+"/actions/runners", "--jq", `.runners[] | [.name, .status, (.busy|tostring)] | join("|")`)
+	})
+
 	var online, busy int
-	registered := map[string]map[string][2]string{} // repository -> runner -> status, busy
-	for _, c := range rows(out, 2) {
+	for i, c := range containers {
 		item := Item{Title: strings.TrimPrefix(c[0], card.Filter), Right: "offline", Color: red}
 		if c[1] == "running" {
 			item.Right, item.Color = "up", amber
-			// The environment also holds credentials: only these two values are read, nothing is kept or logged.
-			env, _ := s.Run(ctx, "docker", "inspect", c[0], "--format", "{{range .Config.Env}}{{println .}}{{end}}")
-			var url, name string
-			for _, line := range strings.Split(env, "\n") {
-				key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
-				switch key {
-				case "REPO_URL":
-					url = value
-				case "RUNNER_NAME":
-					name = value
+		}
+		if repo := found[i].repo; repo != "" {
+			item.Detail, item.Open = repo, "https://github.com/"+repo+"/settings/actions/runners"
+			for _, r := range rows(lists[slices.Index(repos, repo)], 3) {
+				if r[0] != found[i].name {
+					continue
 				}
-			}
-			repo, ok := strings.CutPrefix(strings.TrimSuffix(url, ".git"), "https://github.com/")
-			if ok && strings.Count(repo, "/") == 1 {
-				item.Detail, item.Open = repo, "https://github.com/"+repo+"/settings/actions/runners"
-				if registered[repo] == nil {
-					registered[repo] = map[string][2]string{}
-					list, _ := s.Run(ctx, "gh", "api", "repos/"+repo+"/actions/runners", "--jq", `.runners[] | [.name, .status, (.busy|tostring)] | join("|")`)
-					for _, r := range rows(list, 3) {
-						registered[repo][r[0]] = [2]string{r[1], r[2]}
-					}
-				}
-				if r, found := registered[repo][name]; found {
-					switch {
-					case r[0] == "online" && r[1] == "true":
-						item.Right, item.Color = "busy", blue
-						busy++
-						online++
-					case r[0] == "online":
-						item.Right, item.Color = "idle", green
-						online++
-					default:
-						item.Right, item.Color = "unlinked", red
-					}
+				switch {
+				case r[1] == "online" && r[2] == "true":
+					item.Right, item.Color = "busy", blue
+					busy++
+					online++
+				case r[1] == "online":
+					item.Right, item.Color = "idle", green
+					online++
+				default:
+					item.Right, item.Color = "unlinked", red
 				}
 			}
 		}
@@ -217,6 +258,9 @@ func (s Sources) runners(ctx context.Context, card Card, lang string) (View, err
 	}
 	return view, nil
 }
+
+// repositoryName keeps a value read from a container from reaching any other address of the API.
+var repositoryName = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
 
 var unit = regexp.MustCompile(`^([0-9.]+)([kKMGT]?B)`)
 
@@ -244,12 +288,27 @@ func memory(mb float64) string {
 
 func (s Sources) docker(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
-	out, err := s.tool(ctx, lang, "docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}")
+	// Each of these takes seconds on its own, so they are asked together.
+	var out, list, usage, ids string
+	var err, usageErr error
+	questions := []func(){
+		func() {
+			out, err = s.tool(ctx, lang, "docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}")
+		},
+		func() { list, _ = s.Run(ctx, "docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}") },
+	}
+	if !card.HideUsage {
+		questions = append(questions,
+			func() {
+				usage, usageErr = s.tool(ctx, lang, "docker", "system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}")
+			},
+			func() { ids, _ = s.Run(ctx, "docker", "images", "-q") })
+	}
+	together(len(questions), func(i int) { questions[i]() })
 	if err != nil {
 		return view, err
 	}
 	images, unhealthy := map[string]string{}, map[string]bool{}
-	list, _ := s.Run(ctx, "docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}")
 	for _, c := range rows(list, 3) {
 		images[c[0]], unhealthy[c[0]] = c[1], strings.Contains(c[2], "unhealthy")
 	}
@@ -278,9 +337,8 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	if card.HideUsage {
 		return view, nil
 	}
-	usage, err := s.tool(ctx, lang, "docker", "system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}")
-	if err != nil {
-		return view, err
+	if usageErr != nil {
+		return view, usageErr
 	}
 	byType := map[string][]string{}
 	for _, u := range rows(usage, 3) {
@@ -292,7 +350,6 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 		}
 		return "–"
 	}
-	ids, _ := s.Run(ctx, "docker", "images", "-q")
 	reclaimable, _, _ := strings.Cut(field("Images", 2), " ")
 	view.More = []Item{
 		{Title: fmt.Sprintf(word(lang, "images"), len(strings.Fields(ids))), Right: field("Images", 1),

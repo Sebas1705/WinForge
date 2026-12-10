@@ -188,9 +188,18 @@ func (s Sources) projects(ctx context.Context, card Card, lang string) (View, er
 	}
 	slices.SortStableFunc(repos, func(a, b string) int { return activity(b).Compare(activity(a)) })
 
+	// Dozens of repositories read one after another take many seconds; a few at a time do not.
+	statuses, failures := make([]string, len(repos)), make([]error, len(repos))
+	slots := make(chan struct{}, 8)
+	together(len(repos), func(i int) {
+		slots <- struct{}{}
+		defer func() { <-slots }()
+		statuses[i], failures[i] = s.Git(ctx, repos[i], "status", "--porcelain")
+	})
+
 	changed := 0
-	for _, repo := range repos {
-		status, err := s.Git(ctx, repo, "status", "--porcelain")
+	for i, repo := range repos {
+		status, err := statuses[i], failures[i]
 		if errors.Is(err, ErrNoGit) {
 			return view, errors.New(word(lang, "noGit"))
 		}

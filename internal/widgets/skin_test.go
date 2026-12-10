@@ -67,6 +67,30 @@ func TestEveryCardDraws(t *testing.T) {
 	}
 }
 
+func TestACardIsRedrawnOnlyWhenItsDrawingChanges(t *testing.T) {
+	var bangs []string
+	r := Rainmeter{Skins: t.TempDir(), Running: func() bool { return true },
+		Bang: func(args ...string) error { bangs = append(bangs, strings.Join(args, " ")); return nil }}
+	card := Config{}.Normalized().Cards["disks"]
+	one := View{ID: "disks", Lang: "en", Items: []Item{{Title: "C:"}}}
+	two := View{ID: "disks", Lang: "en", Items: []Item{{Title: "C:"}, {Title: "E:"}}}
+
+	if err := r.Redraw("disks", card, one); err != nil || len(bangs) != 0 {
+		t.Fatal("drew a card that was never applied", err, bangs)
+	}
+	for name, data := range map[string][]byte{"Disks.ini": Skin(card, one), "card.lua": utf16File(script)} {
+		if err := writeFile(filepath.Join(r.dir("disks"), name), data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.Redraw("disks", card, one); err != nil || len(bangs) != 0 {
+		t.Fatal("reloaded an unchanged card", err, bangs)
+	}
+	if err := r.Redraw("disks", card, two); err != nil || len(bangs) != 1 || bangs[0] != `!Refresh WinForge\Disks` {
+		t.Fatal("a new drive did not reload", err, bangs)
+	}
+}
+
 func TestListsFollowTheRowsChosen(t *testing.T) {
 	card := Config{}.Normalized().Cards["github"]
 	card.Rows = 2
