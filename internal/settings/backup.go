@@ -135,12 +135,13 @@ func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
 
 // expandSettingsPath expands "*" segments without hiding directory read errors.
 func expandSettingsPath(base, rel string, visit func(string), skip func(string, error)) {
-	prefix, suffix, wildcard := strings.Cut(rel, "*")
-	if !wildcard {
+	segments := strings.Split(rel, "/")
+	i := slices.IndexFunc(segments, func(s string) bool { return strings.Contains(s, "*") })
+	if i < 0 {
 		visit(filepath.Join(base, filepath.FromSlash(rel)))
 		return
 	}
-	dir := filepath.Join(base, filepath.FromSlash(prefix))
+	dir := filepath.Join(base, filepath.FromSlash(strings.Join(segments[:i], "/")))
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
@@ -148,10 +149,14 @@ func expandSettingsPath(base, rel string, visit func(string), skip func(string, 
 		}
 		return
 	}
-	suffix = strings.TrimPrefix(suffix, "/")
+	rest := strings.Join(segments[i+1:], "/")
 	for _, entry := range entries {
-		if suffix == "" || entry.IsDir() {
-			expandSettingsPath(filepath.Join(dir, entry.Name()), suffix, visit, skip)
+		// The same matching as Path.matches, so what is copied can be restored.
+		if ok, err := path.Match(segments[i], entry.Name()); err != nil || !ok {
+			continue
+		}
+		if rest == "" || entry.IsDir() {
+			expandSettingsPath(filepath.Join(dir, entry.Name()), rest, visit, skip)
 		}
 	}
 }
