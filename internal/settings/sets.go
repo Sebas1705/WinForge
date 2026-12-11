@@ -67,6 +67,12 @@ var Sets = []Set{
 		{RootAppData, "JetBrains/*/codestyles", true},
 		{RootAppData, "JetBrains/*/colors", true},
 	}},
+	{ID: "androidstudio", Paths: []Path{
+		{RootAppData, "Google/AndroidStudio*/options", true},
+		{RootAppData, "Google/AndroidStudio*/keymaps", true},
+		{RootAppData, "Google/AndroidStudio*/codestyles", true},
+		{RootAppData, "Google/AndroidStudio*/colors", true},
+	}},
 	{ID: "sublime", Paths: []Path{{RootAppData, "Sublime Text/Packages/User", true}}},
 	{ID: "vim", Paths: []Path{
 		{RootHome, ".vimrc", false},
@@ -136,6 +142,17 @@ var Sets = []Set{
 	{ID: "obs", Paths: []Path{{RootAppData, "obs-studio/basic/scenes", true}}}, // scenes only: profiles hold the stream key
 	{ID: "vlc", Paths: []Path{{RootAppData, "vlc/vlcrc", false}}},
 	{ID: "mpv", Paths: []Path{{RootAppData, "mpv", true}}},
+	{ID: "twinkletray", Paths: []Path{{RootAppData, "twinkle-tray/settings.json", false}}},
+	{ID: "everything", Paths: []Path{
+		{RootAppData, "Everything/Everything.ini", false},
+		{RootAppData, "Everything/Bookmarks.csv", false},
+		{RootAppData, "Everything/Filters.csv", false},
+	}},
+	{ID: "rainmeter", Paths: []Path{
+		{RootAppData, "Rainmeter/Rainmeter.ini", false},
+		{RootAppData, "Rainmeter/Layouts", true},
+		{RootDocuments, "Rainmeter/Skins", true},
+	}},
 	{ID: "winget", Paths: []Path{
 		{RootLocalAppData, "Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState/settings.json", false},
 	}},

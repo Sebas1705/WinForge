@@ -10,7 +10,7 @@ import {getTasks, runningOf, startTask, tasksOf, useTasks} from "../lib/taskStor
 import type {Profile} from "../lib/model";
 
 const SET_ICON: Record<string, IconName> = {
-    vscode: "code2", "vscode-insiders": "code2", vscodium: "code2", cursor: "code2", jetbrains: "code2", sublime: "code2", vim: "code2",
+    vscode: "code2", "vscode-insiders": "code2", vscodium: "code2", cursor: "code2", jetbrains: "code2", sublime: "code2", vim: "code2", androidstudio: "code2", twinkletray: "monitor", everything: "search", rainmeter: "monitor",
     git: "code", githubcli: "code", terminal: "monitor", alacritty: "monitor", wezterm: "monitor", powershell: "monitor", shell: "monitor",
     ssh: "lock", docker: "layers", wsl: "windows", cargo: "wrench", notepadpp: "list", powertoys: "wrench", flowlauncher: "search",
     altsnap: "grid", soundswitch: "play", translucenttb: "monitor", autohotkey: "play", sharex: "monitor", obs: "play", vlc: "play", mpv: "play", winget: "download",
