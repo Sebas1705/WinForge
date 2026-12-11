@@ -68,3 +68,31 @@ func Write(path string, o Options) (_ *Manifest, err error) {
 	}
 	return m, nil
 }
+
+// WriteAtomic writes b to path through a temporary file next to it, so that
+// path holds either the old content or the new one, never half of it.
+func WriteAtomic(path string, b []byte) (err error) {
+	if err = os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	if _, err = f.Write(b); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}

@@ -17,7 +17,7 @@ func junction(t *testing.T, link, target string) {
 func TestContainedRefusesAJunction(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
 	junction(t, filepath.Join(root, "a"), outside)
-	if contained(root, filepath.Join(root, "a", "f")) == nil {
+	if Contained(root, filepath.Join(root, "a", "f")) == nil {
 		t.Error("a path through a junction was accepted")
 	}
 }
