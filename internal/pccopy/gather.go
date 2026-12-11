@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"os"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -33,6 +33,8 @@ type Full struct {
 	// Raw are the other files and folders the copy takes as they are, so that
 	// they are searched for secrets too.
 	Raw []string
+	// Gaps are omissions the caller found while collecting Raw.
+	Gaps []Gap
 }
 
 // Bundle is what a full copy holds besides settings and folders.
@@ -45,6 +47,7 @@ type Bundle struct {
 	Inventory Inventory
 	// Counts says how many things of each kind the copy lists or holds.
 	Counts   map[string]int
+	Recipes  []string // entry names of local recipes
 	Suspects []string
 }
 
@@ -105,6 +108,7 @@ func Gather(ctx context.Context, f Full) (*Bundle, error) {
 	if err != nil {
 		return nil, err
 	}
+	inv.Gaps = append(inv.Gaps, f.Gaps...)
 	inv.Gaps = append(inv.Gaps, gaps...)
 	slices.SortStableFunc(inv.Gaps, func(a, b Gap) int { return cmp.Compare(a.Source, b.Source) })
 
@@ -127,27 +131,21 @@ func Gather(ctx context.Context, f Full) (*Bundle, error) {
 		"env": len(inv.Env), "features": len(inv.Features), "npm": len(inv.Npm), "go": len(inv.Go),
 		"ollama": len(inv.Ollama), "repos": len(inv.Repos), "recipes": 0, "profiles": 0,
 	}
-	scan := slices.Clone(f.Raw)
-	for name := range own {
+	b.Suspects = Suspects(f.Raw)
+	for _, name := range slices.Sorted(maps.Keys(own)) {
 		switch {
 		case strings.HasPrefix(name, "recipes/"):
-			b.Counts["recipes"]++
+			b.Recipes = append(b.Recipes, name)
+			if secretValue(string(own[name])) {
+				b.Suspects = append(b.Suspects, name)
+			}
 		case strings.HasPrefix(name, "winforge/profiles/"):
 			b.Counts["profiles"]++
 		}
 	}
-	for _, dir := range f.Recipes.Dirs {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue // OwnFiles has reported it
-		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".yml") {
-				scan = append(scan, filepath.Join(dir, e.Name()))
-			}
-		}
-	}
-	b.Suspects = Suspects(scan)
+	b.Counts["recipes"] = len(b.Recipes)
+	slices.Sort(b.Suspects)
+	b.Suspects = slices.Compact(b.Suspects)
 	return b, nil
 }
 

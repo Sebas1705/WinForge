@@ -94,9 +94,10 @@ describe("creating a backup", () => {
 });
 
 const coverage = (o: Partial<Coverage> = {}): Coverage => ({
-    counts: {apps: 3, packages: 12, programs: 40, games: 2, env: 5, features: 1, npm: 4, go: 1, ollama: 0, repos: 6, recipes: 1, profiles: 2, sets: 1, folders: 0},
+    counts: {apps: 3, packages: 12, programs: 40, games: 2, env: 5, features: 1, npm: 4, go: 1, ollama: 0, repos: 6, recipes: 0, profiles: 2, sets: 1, folders: 0},
     gaps: [{source: "ollama", reason: "ollama is not running"}],
     onlyHere: [{path: "tools/scratch"}],
+    recipes: [],
     suspects: ["D:\\Proyectos\\app\\.env"],
     ...o,
 });
@@ -130,6 +131,28 @@ describe("a copy of everything on this PC", () => {
         expect(screen.queryByRole("region", {name: "Before you save"})).not.toBeInTheDocument();
     });
 
+    it("starts suspect recipes unticked and sends the recipes left out", async () => {
+        const user = await open();
+        api.PrepareBackup.mockResolvedValue(coverage({
+            recipes: ["recipes/a.yml", "recipes/b.yml", "recipes/suspect.yml"],
+            suspects: ["recipes/suspect.yml"],
+        }));
+        await user.click(screen.getByRole("button", {name: "Create backup…"}));
+        const review = await screen.findByRole("region", {name: "Before you save"});
+        const a = within(review).getByRole("checkbox", {name: "recipes/a.yml"});
+        const b = within(review).getByRole("checkbox", {name: "recipes/b.yml"});
+        const suspect = within(review).getByRole("checkbox", {name: "recipes/suspect.yml"});
+        expect(a).toBeChecked();
+        expect(b).toBeChecked();
+        expect(suspect).not.toBeChecked();
+        expect(within(review).getByText("May hold a secret")).toBeInTheDocument();
+        await user.click(a);
+        await user.click(within(review).getByRole("button", {name: "Save copy…"}));
+        await waitFor(() => expect(api.CreateBackup).toHaveBeenCalledWith(
+            expect.objectContaining({excludeRecipes: ["recipes/a.yml", "recipes/suspect.yml"]}),
+        ));
+    });
+
     it("can leave out a chosen folder that holds a suspect file", async () => {
         const user = await open();
         await user.click(screen.getByRole("button", {name: "Add a folder…"}));
@@ -161,7 +184,7 @@ describe("a copy of everything on this PC", () => {
     });
 
     it("has Spanish text", () => {
-        for (const key of ["backup.full", "backup.review", "backup.review.plain", "backup.review.save", "backup.leaveOut", "backup.skipped"] as const) {
+        for (const key of ["backup.full", "backup.review", "backup.review.plain", "backup.review.save", "backup.leaveOut", "backup.skipped", "backup.review.recipes", "backup.review.recipeSuspect"] as const) {
             expect(backupEs[key]).toBeTruthy();
             expect(backupEs[key]).not.toBe(backupEn[key]);
         }

@@ -95,7 +95,7 @@ function Create(p: { say: (m: string) => void; advanced: boolean; appCount: numb
     const [full, setFull] = usePageState("backup:create:full", true);
     const [repoRoot, setRepoRoot] = usePageState("backup:create:repoRoot", "");
     // What a full copy would hold, with the request it was worked out for: it is only shown while both match.
-    const [review, setReview] = usePageStateLive<{ key: string; cov: Coverage } | null>("backup:create:review", null);
+    const [review, setReview] = usePageStateLive<{ key: string; cov: Coverage; recipePicks: Map<string, boolean> } | null>("backup:create:review", null);
     const [checking, setChecking] = useState(false);
     const [working, setBusy] = useState(false);
     const job = useBackupJob(p.say);
@@ -121,7 +121,13 @@ function Create(p: { say: (m: string) => void; advanced: boolean; appCount: numb
     const request = (over: string[] = folders): BackupRequest => ({
         sets: [...picked], apps: (full || withApps) && p.appCount > 0, folders: over, full, repoRoot: full ? repoRoot : "",
     });
-    const shown = full && review?.key === JSON.stringify(request()) ? review.cov : null;
+    const shown = full && review?.key === JSON.stringify(request()) ? review : null;
+    const excludedRecipes = shown ? shown.cov.recipes.filter((name) =>
+        !(shown.recipePicks.get(name) ?? !shown.cov.suspects.includes(name)),
+    ) : [];
+    const pickRecipe = (name: string, checked: boolean) => {
+        if (shown) setReview({...shown, recipePicks: new Map(shown.recipePicks).set(name, checked)});
+    };
 
     const pickRepos = async () => {
         try {
@@ -130,22 +136,23 @@ function Create(p: { say: (m: string) => void; advanced: boolean; appCount: numb
         } catch (e) { p.say(errText(e)); }
     };
 
-    const check = async (req: BackupRequest) => {
+    const check = async (req: BackupRequest, recipePicks = new Map<string, boolean>()) => {
         setChecking(true);
         setResult(null);
         try {
-            setReview({key: JSON.stringify(req), cov: await api.PrepareBackup(req)});
+            setReview({key: JSON.stringify(req), cov: await api.PrepareBackup(req), recipePicks});
         } catch (e) { setReview(null); p.say(errText(e)); } finally { setChecking(false); }
     };
 
     const leaveOut = (dir: string) => {
         const rest = folders.filter((x) => x !== dir);
         setFolders(rest);
-        void check(request(rest));
+        void check(request(rest), shown?.recipePicks);
     };
 
     const create = async () => {
         const req = request();
+        if (excludedRecipes.length > 0) req.excludeRecipes = excludedRecipes;
         if (!full && req.sets.length === 0 && !req.apps && folders.length === 0) return p.say(t("backup.nothing"));
         const handle = job.begin(t("tasks.backup.create"), "create");
         if (!handle) return;
@@ -230,7 +237,8 @@ function Create(p: { say: (m: string) => void; advanced: boolean; appCount: numb
             </section>
 
             {shown ? (
-                <Review cov={shown} folders={folders} busy={busy || checking} onLeaveOut={leaveOut} onSave={() => void create()}/>
+                <Review cov={shown.cov} folders={folders} busy={busy || checking} onLeaveOut={leaveOut}
+                        excludedRecipes={excludedRecipes} onRecipe={pickRecipe} onSave={() => void create()}/>
             ) : (
                 <div className="actions">
                     <button className="primary big" disabled={busy || checking} onClick={() => void (full ? check(request()) : create())}>
@@ -244,13 +252,17 @@ function Create(p: { say: (m: string) => void; advanced: boolean; appCount: numb
 }
 
 /** What a full copy holds and what it does not, before it is saved. */
-function Review(p: { cov: Coverage; folders: string[]; busy: boolean; onLeaveOut: (dir: string) => void; onSave: () => void }) {
-    const {counts, gaps, onlyHere, suspects} = p.cov;
+function Review(p: {
+    cov: Coverage; folders: string[]; busy: boolean; onLeaveOut: (dir: string) => void; onSave: () => void;
+    excludedRecipes: string[]; onRecipe: (name: string, checked: boolean) => void;
+}) {
+    const {counts, gaps, onlyHere, recipes} = p.cov;
+    const suspects = p.cov.suspects.filter((s) => !recipes.includes(s));
     const suspicious = p.folders.filter((d) => suspects.some((s) => holds(d, s)));
     return (
         <section className="review" aria-labelledby="backup-review">
             <h2 id="backup-review">{t("backup.review")}</h2>
-            <p>{t("backup.review.holds", counts)}</p>
+            <p>{t("backup.review.holds", {...counts, recipes: recipes.length - p.excludedRecipes.length})}</p>
             <p className="badge warn"><Icon name="lock" size={14}/> {t("backup.review.plain")}</p>
             {gaps.length > 0 && (
                 <>
@@ -263,6 +275,19 @@ function Review(p: { cov: Coverage; folders: string[]; busy: boolean; onLeaveOut
                     <h3>{t("backup.review.onlyHere")}</h3>
                     <p className="muted small">{t("backup.review.onlyHere.hint")}</p>
                     <ul className="plain notes mono">{onlyHere.map((r) => <li key={r.path}>{r.path}</li>)}</ul>
+                </>
+            )}
+            {recipes.length > 0 && (
+                <>
+                    <h3>{t("backup.review.recipes")}</h3>
+                    <ul className="setlist">
+                        {recipes.map((name) => {
+                            const checked = !p.excludedRecipes.includes(name);
+                            return <Row key={name} title={name} icon="code" checked={checked} disabled={p.busy}
+                                        hint={p.cov.suspects.includes(name) ? t("backup.review.recipeSuspect") : undefined}
+                                        onChange={() => p.onRecipe(name, !checked)}/>;
+                        })}
+                    </ul>
                 </>
             )}
             {suspects.length > 0 && (

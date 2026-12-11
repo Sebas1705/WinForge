@@ -11,15 +11,22 @@ var readFile = os.ReadFile
 
 // Files lists the files of the chosen sets on this PC.
 func Files(ids []string, r Roots) []string {
-	var out []string
+	files, _ := InspectFiles(ids, r)
+	return files
+}
+
+// InspectFiles lists the files and skipped paths of the chosen sets.
+func InspectFiles(ids []string, r Roots) (files []string, skipped []SkippedFile) {
 	for _, id := range ids {
 		if s := find(id); s != nil {
-			for _, f := range r.files(*s) {
-				out = append(out, f.abs)
+			found, unread := r.files(*s)
+			for _, f := range found {
+				files = append(files, f.abs)
 			}
+			skipped = append(skipped, unread...)
 		}
 	}
-	return out
+	return files, skipped
 }
 
 // Write makes an archive at path. It is built next to it, read back and only
