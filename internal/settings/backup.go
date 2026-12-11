@@ -77,55 +77,90 @@ type file struct {
 	size           int64
 }
 
-func (r Roots) files(s Set) []file {
-	var out []file
+// SkippedFile names a settings file or folder that could not be collected.
+type SkippedFile struct {
+	Entry  string
+	Reason string
+}
+
+func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
 	for _, p := range s.Paths {
 		base := r[p.Root]
 		if base == "" {
 			continue
 		}
-		// A pattern ("JetBrains/*/options") expands to the folders that exist.
-		matches, err := filepath.Glob(filepath.Join(base, filepath.FromSlash(p.Rel)))
-		if err != nil {
-			continue
+		skip := func(rel string, err error) {
+			skipped = append(skipped, SkippedFile{path.Join(s.ID, p.Root, filepath.ToSlash(rel)), err.Error()})
 		}
-		for _, abs := range matches {
-			rel, err := filepath.Rel(base, abs)
-			if err != nil {
-				continue
+		record := func(abs string, fi fs.FileInfo, err error) {
+			rel, relErr := filepath.Rel(base, abs)
+			if relErr != nil {
+				skip(p.Rel, relErr)
+				return
 			}
-			rel = filepath.ToSlash(rel)
+			switch {
+			case err != nil:
+				skip(rel, err)
+			case !fi.Mode().IsRegular():
+				// Links and special files are never followed.
+			case fi.Size() > maxFile:
+				skip(rel, fmt.Errorf("larger than %d MB", maxFile>>20))
+			default:
+				out = append(out, file{p.Root, filepath.ToSlash(rel), abs, fi.Size()})
+			}
+		}
+		expandSettingsPath(base, p.Rel, func(abs string) {
 			if !p.Dir {
-				if fi, err := os.Lstat(abs); err == nil && fi.Mode().IsRegular() && fi.Size() <= maxFile {
-					out = append(out, file{p.Root, rel, abs, fi.Size()})
+				fi, err := os.Lstat(abs)
+				if !errors.Is(err, fs.ErrNotExist) {
+					record(abs, fi, err)
 				}
-				continue
+				return
 			}
 			_ = filepath.WalkDir(abs, func(fp string, d fs.DirEntry, err error) error {
-				if err != nil || !d.Type().IsRegular() {
-					return nil // symlinks and special files are never followed
-				}
-				fi, err := d.Info()
-				if err != nil || fi.Size() > maxFile {
-					return nil
-				}
-				sub, err := filepath.Rel(base, fp)
 				if err != nil {
-					return nil
+					if d != nil || fp != abs || !errors.Is(err, fs.ErrNotExist) {
+						record(fp, nil, err)
+					}
+				} else if d.Type().IsRegular() {
+					fi, err := d.Info()
+					record(fp, fi, err)
 				}
-				out = append(out, file{p.Root, filepath.ToSlash(sub), fp, fi.Size()})
 				return nil
 			})
-		}
+		}, func(abs string, err error) { record(abs, nil, err) })
 	}
-	return out
+	return out, skipped
 }
 
-// Detect lists the sets that have files on this PC.
+// expandSettingsPath expands "*" segments without hiding directory read errors.
+func expandSettingsPath(base, rel string, visit func(string), skip func(string, error)) {
+	prefix, suffix, wildcard := strings.Cut(rel, "*")
+	if !wildcard {
+		visit(filepath.Join(base, filepath.FromSlash(rel)))
+		return
+	}
+	dir := filepath.Join(base, filepath.FromSlash(prefix))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			skip(dir, err)
+		}
+		return
+	}
+	suffix = strings.TrimPrefix(suffix, "/")
+	for _, entry := range entries {
+		if suffix == "" || entry.IsDir() {
+			expandSettingsPath(filepath.Join(dir, entry.Name()), suffix, visit, skip)
+		}
+	}
+}
+
+// Detect lists the sets that have files or unread paths on this PC.
 func Detect(r Roots, run Runner) []Found {
 	var out []Found
 	for _, s := range Sets {
-		fl := r.files(s)
+		fl, skipped := r.files(s)
 		f := Found{ID: s.ID, Files: len(fl)}
 		for _, x := range fl {
 			f.Bytes += x.size
@@ -133,7 +168,7 @@ func Detect(r Roots, run Runner) []Found {
 		if s.Extensions != nil && len(listExtensions(s, run)) > 0 {
 			f.Files++
 		}
-		if f.Files > 0 {
+		if f.Files > 0 || len(skipped) > 0 {
 			out = append(out, f)
 		}
 	}
@@ -185,7 +220,7 @@ type Manifest struct {
 	Folders    []FolderInfo `json:"folders,omitempty"`
 	// HasInventory is true when inventory.json (what is on the PC) is inside.
 	HasInventory bool `json:"hasInventory,omitempty"`
-	// Unread are the settings files that exist and could not be read.
+	// Unread are the settings paths that could not be read or were too large.
 	Unread []string `json:"unread,omitempty"`
 	// Sums holds the SHA-256 of every other entry, so damage or editing is noticed.
 	Sums map[string]string `json:"sums,omitempty"`
@@ -255,7 +290,11 @@ func Create(out io.Writer, o Options) (*Manifest, error) {
 			return nil, fmt.Errorf("unknown settings set %q", id)
 		}
 		f := Found{ID: id}
-		for _, x := range o.Roots.files(*s) {
+		files, skipped := o.Roots.files(*s)
+		for _, x := range skipped {
+			m.Unread = append(m.Unread, x.Entry)
+		}
+		for _, x := range files {
 			if total += x.size; total > maxSets {
 				return nil, errors.New("the settings are too large to back up")
 			}
@@ -307,7 +346,7 @@ func Create(out io.Writer, o Options) (*Manifest, error) {
 		}
 		m.Folders = append(m.Folders, fi)
 	}
-	if len(m.Sets) == 0 && !m.HasProfile && len(m.Folders) == 0 && len(o.Extra) == 0 {
+	if len(m.Sets) == 0 && len(m.Unread) == 0 && !m.HasProfile && len(m.Folders) == 0 && len(o.Extra) == 0 {
 		return nil, errors.New("nothing to back up")
 	}
 	m.Sums = w.sums

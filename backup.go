@@ -36,8 +36,9 @@ type BackupRequest struct {
 	Folders []string `json:"folders"` // folders the person added
 	// Full makes a copy of the whole PC: the apps, recipes, WinForge's own
 	// files and an inventory of what else is installed.
-	Full     bool   `json:"full"`
-	RepoRoot string `json:"repoRoot"` // where the person keeps their repositories
+	Full           bool     `json:"full"`
+	RepoRoot       string   `json:"repoRoot"` // where the person keeps their repositories
+	ExcludeRecipes []string `json:"excludeRecipes,omitempty"`
 }
 
 // BackupResult is what was written and whether it reads back intact.
@@ -58,6 +59,7 @@ type Coverage struct {
 	Counts   map[string]int `json:"counts"`
 	Gaps     []pccopy.Gap   `json:"gaps"`
 	OnlyHere []pccopy.Repo  `json:"onlyHere"` // repositories with work that exists only here
+	Recipes  []string       `json:"recipes"`  // recipe entry names in the copy
 	Suspects []string       `json:"suspects"` // files copied as they are that look like they hold a secret
 }
 
@@ -111,7 +113,11 @@ func (a *App) gather(req BackupRequest, s backupSystem, full pccopy.Full) (*pcco
 	if a.backupSys == nil {
 		full.Cards = a.widgetsForProfile()
 	}
-	full.Raw = append(settings.Files(req.Sets, s.roots), req.Folders...)
+	files, skipped := settings.InspectFiles(req.Sets, s.roots)
+	full.Raw = append(files, req.Folders...)
+	for _, f := range skipped {
+		full.Gaps = append(full.Gaps, pccopy.Gap{Source: f.Entry, Reason: f.Reason})
+	}
 	return pccopy.Gather(a.ctx, full)
 }
 
@@ -127,6 +133,7 @@ func (a *App) PrepareBackup(req BackupRequest) (*Coverage, error) {
 		Counts:   b.Counts,
 		Gaps:     append([]pccopy.Gap{}, b.Inventory.Gaps...),
 		OnlyHere: append([]pccopy.Repo{}, pccopy.OnlyHere(b.Inventory.Repos)...),
+		Recipes:  append([]string{}, b.Recipes...),
 		Suspects: append([]string{}, b.Suspects...),
 	}, nil
 }
@@ -154,6 +161,11 @@ func (a *App) CreateBackup(req BackupRequest) (*BackupResult, error) {
 		b, err := a.gather(req, s, full)
 		if err != nil {
 			return nil, err
+		}
+		for _, name := range req.ExcludeRecipes {
+			if strings.HasPrefix(name, "recipes/") {
+				delete(b.Extra, name)
+			}
 		}
 		o.Profile, o.Apps, o.Extra = b.Profile, b.Apps, b.Extra
 	}

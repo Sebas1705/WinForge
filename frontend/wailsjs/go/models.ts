@@ -1972,6 +1972,7 @@ export namespace main {
 	    folders: string[];
 	    full: boolean;
 	    repoRoot: string;
+	    excludeRecipes?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new BackupRequest(source);
@@ -1984,6 +1985,7 @@ export namespace main {
 	        this.folders = source["folders"];
 	        this.full = source["full"];
 	        this.repoRoot = source["repoRoot"];
+	        this.excludeRecipes = source["excludeRecipes"];
 	    }
 	}
 	export class BackupResult {
@@ -2151,6 +2153,7 @@ export namespace main {
 	    counts: Record<string, number>;
 	    gaps: pccopy.Gap[];
 	    onlyHere: pccopy.Repo[];
+	    recipes: string[];
 	    suspects: string[];
 	
 	    static createFrom(source: any = {}) {
@@ -2162,6 +2165,7 @@ export namespace main {
 	        this.counts = source["counts"];
 	        this.gaps = this.convertValues(source["gaps"], pccopy.Gap);
 	        this.onlyHere = this.convertValues(source["onlyHere"], pccopy.Repo);
+	        this.recipes = source["recipes"];
 	        this.suspects = source["suspects"];
 	    }
 	

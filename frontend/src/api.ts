@@ -31,13 +31,14 @@ export interface BackupSet { id: string; files: number; bytes: number }
 export interface BackupRequest {
     sets: string[]; apps: boolean; folders: string[];
     /** A copy of the whole PC; `repoRoot` is where the repositories are, "" for none. */
-    full: boolean; repoRoot: string;
+    full: boolean; repoRoot: string; excludeRecipes?: string[];
 }
 /** What a full copy would hold and what it would not. */
 export interface Coverage {
     counts: Record<string, number>;
     gaps: { source: string; reason: string }[];
     onlyHere: { path: string }[];
+    recipes: string[];
     suspects: string[];
 }
 export interface BackupResult { path: string; files: number; bytes: number; apps: number; folders: number; verified: boolean; problems: number; skipped: number }

@@ -67,8 +67,14 @@ func (OSRunner) Run(name string, args ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	return editorCommand(ctx, path, exe, args...).Output()
+}
+
+func editorCommand(ctx context.Context, path, exe string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Env = append(os.Environ(), "PATH="+path)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	return cmd.Output()
+	// A child of the editor CLI can keep stdout open after the CLI exits.
+	cmd.WaitDelay = 2 * time.Second
+	return cmd
 }

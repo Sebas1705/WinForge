@@ -25,6 +25,10 @@ var secretValues = []*regexp.Regexp{
 	regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@]*:[^/\s@]+@`),
 	regexp.MustCompile(`https?://[^/\s:@]{12,}@`),
 	regexp.MustCompile(`(?i)(password|pwd|accountkey|sharedaccesskey)\s*=\s*[^;\s]+`),
+	// Azure SAS credentials in connection strings and URL query strings.
+	regexp.MustCompile(`(?i)sharedaccesssignature=`),
+	regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>?#]*\?(?:[^\s"'<>#]*&)?sig=[^&;#\s"'<>]+`),
+	regexp.MustCompile(`(?i)(?:^|[\s"'=])\??(?:[a-z][a-z0-9._-]*[ \t]*=[ \t]*[^;&\s"'<>]*[;&][ \t]*)*sig[ \t]*=[ \t]*[^&;#\s"'<>]+`),
 }
 
 // SecretLooking reports whether a variable looks like it holds a credential,
