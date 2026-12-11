@@ -24,7 +24,7 @@ var secretValues = []*regexp.Regexp{
 	// A URL that carries a password, or a long token as its user.
 	regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@]*:[^/\s@]+@`),
 	regexp.MustCompile(`https?://[^/\s:@]{12,}@`),
-	regexp.MustCompile(`(?i)(password|pwd|accountkey|sharedaccesskey)\s*=\s*[^;\s]+`),
+	regexp.MustCompile(`(?i)(password|pwd|accountkey|sharedaccesskey)[ \t]*=[ \t]*[^;\s]+`),
 	// Azure SAS credentials in connection strings and URL query strings.
 	regexp.MustCompile(`(?i)sharedaccesssignature=`),
 	regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>?#]*\?(?:[^\s"'<>#]*&)?sig=[^&;#\s"'<>]+`),
