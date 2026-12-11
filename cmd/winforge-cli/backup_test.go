@@ -3,12 +3,15 @@ package main
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Sebas1705/WinForge/internal/exitcode"
+	"github.com/Sebas1705/WinForge/internal/pccopy"
 	appsettings "github.com/Sebas1705/WinForge/internal/settings"
 )
 
@@ -73,5 +76,41 @@ func TestBackupWithNothingToSaveLeavesNoFile(t *testing.T) {
 	}
 	if code, _, _ := r.run("backup"); code != exitcode.Usage {
 		t.Fatalf("without a path: exit %d", code)
+	}
+}
+
+func TestAFullBackupSaysWhatItCouldNotRead(t *testing.T) {
+	r, _ := backupRig(t)
+	repos := t.TempDir()
+	var asked string
+	r.d.full = func(repoRoot string) (pccopy.Full, error) {
+		asked = repoRoot
+		return pccopy.Full{Sources: pccopy.Sources{
+			Env: func() (map[string]string, error) { return nil, errors.New("registry closed") },
+		}, ConfigDir: t.TempDir()}, nil
+	}
+	out := filepath.Join(t.TempDir(), "copy.zip")
+
+	code, stdout, errw := r.run("backup", "--full", "--repos", repos, out, "--json")
+	if code != exitcode.OK {
+		t.Fatalf("exit %d: %s", code, errw)
+	}
+	var doc backupDoc
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if asked != repos || !slices.ContainsFunc(doc.Gaps, func(g pccopy.Gap) bool { return g.Source == "env" }) || !strings.Contains(stdout, `"gaps"`) {
+		t.Fatalf("asked %q, document %s", asked, stdout)
+	}
+	zr, err := zip.OpenReader(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	if !slices.ContainsFunc(zr.File, func(f *zip.File) bool { return f.Name == "inventory.json" }) {
+		t.Fatal("no inventory in the copy")
+	}
+	if code, _, _ := r.run("backup", "--repos", repos, out+"2"); code != exitcode.Usage {
+		t.Fatalf("--repos without --full: exit %d", code)
 	}
 }

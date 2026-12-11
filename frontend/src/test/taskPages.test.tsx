@@ -133,7 +133,7 @@ describe("PC health: scan survives leaving the page", () => {
 });
 
 describe("backup: jobs survive leaving the page", () => {
-    const made = (): BackupResult => ({path: "C:\\b.zip", files: 5, bytes: 2138, apps: 1, folders: 0, verified: true, problems: 0});
+    const made = (): BackupResult => ({path: "C:\\b.zip", files: 5, bytes: 2138, apps: 1, folders: 0, verified: true, problems: 0, skipped: 0});
 
     async function openBackup() {
         api.BackupSets.mockResolvedValue([{id: "git", files: 1, bytes: 90}]);
@@ -141,6 +141,8 @@ describe("backup: jobs survive leaving the page", () => {
         await user.click(nav().getByRole("button", {name: /Settings backup/}));
         await screen.findByRole("heading", {name: "Settings backup", level: 1});
         await screen.findByText("Git");
+        // These are about the job, not the full copy, which shows a review first.
+        await user.click(screen.getByRole("checkbox", {name: "Everything on this PC"}));
         return user;
     }
 

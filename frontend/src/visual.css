@@ -254,6 +254,10 @@ img, svg { -webkit-user-drag: none; user-drag: none; }
 .stagebadge.ok { color: var(--ok); } .stagebadge.fail { color: var(--bad); } .stagebadge.run { color: var(--accent-ink); }
 .destrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; flex-wrap: wrap; }
 .notes { margin-top: 14px; display: grid; gap: 4px; }
+.backup section + section, .backup section + .actions { margin-top: 18px; }
+.review h3 { margin: 14px 0 4px; }
+.review li { overflow-wrap: anywhere; }
+.review ul.notes { margin-top: 4px; max-height: 12rem; overflow: auto; }
 
 /* sub-categories under the category chips */
 .subchips { padding-top: 0; border-top: 0; }

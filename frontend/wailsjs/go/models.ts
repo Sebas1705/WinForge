@@ -1970,6 +1970,8 @@ export namespace main {
 	    sets: string[];
 	    apps: boolean;
 	    folders: string[];
+	    full: boolean;
+	    repoRoot: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new BackupRequest(source);
@@ -1980,6 +1982,8 @@ export namespace main {
 	        this.sets = source["sets"];
 	        this.apps = source["apps"];
 	        this.folders = source["folders"];
+	        this.full = source["full"];
+	        this.repoRoot = source["repoRoot"];
 	    }
 	}
 	export class BackupResult {
@@ -1990,6 +1994,7 @@ export namespace main {
 	    folders: number;
 	    verified: boolean;
 	    problems: number;
+	    skipped: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new BackupResult(source);
@@ -2004,6 +2009,7 @@ export namespace main {
 	        this.folders = source["folders"];
 	        this.verified = source["verified"];
 	        this.problems = source["problems"];
+	        this.skipped = source["skipped"];
 	    }
 	}
 	export class CompareApp {
@@ -2141,6 +2147,42 @@ export namespace main {
 	
 	
 	
+	export class Coverage {
+	    counts: Record<string, number>;
+	    gaps: pccopy.Gap[];
+	    onlyHere: pccopy.Repo[];
+	    suspects: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Coverage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.counts = source["counts"];
+	        this.gaps = this.convertValues(source["gaps"], pccopy.Gap);
+	        this.onlyHere = this.convertValues(source["onlyHere"], pccopy.Repo);
+	        this.suspects = source["suspects"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DriftApp {
 	    id: string;
 	    name: string;
@@ -3129,6 +3171,47 @@ export namespace offlinekit {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.kind = source["kind"];
 	        this.file = source["file"];
+	    }
+	}
+
+}
+
+export namespace pccopy {
+	
+	export class Gap {
+	    source: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Gap(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class Repo {
+	    path: string;
+	    remote?: string;
+	    branch?: string;
+	    dirty?: number;
+	    unpushed?: number;
+	    stashes?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Repo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.remote = source["remote"];
+	        this.branch = source["branch"];
+	        this.dirty = source["dirty"];
+	        this.unpushed = source["unpushed"];
+	        this.stashes = source["stashes"];
 	    }
 	}
 

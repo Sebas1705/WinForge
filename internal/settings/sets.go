@@ -126,6 +126,8 @@ var Sets = []Set{
 	}},
 	{ID: "flowlauncher", Paths: []Path{{RootAppData, "FlowLauncher/Settings/Settings.json", false}}},
 	{ID: "altsnap", Paths: []Path{{RootAppData, "AltSnap/AltSnap.ini", false}}},
+	{ID: "soundswitch", Paths: []Path{{RootAppData, "SoundSwitch/SoundSwitchConfiguration.json", false}}},
+	{ID: "translucenttb", Paths: []Path{{RootLocalAppData, "Packages/28017CharlesMilette.TranslucentTB_v826wp6bftszj/RoamingState/settings.json", false}}},
 	{ID: "autohotkey", Paths: []Path{{RootDocuments, "AutoHotkey", true}}},
 	{ID: "sharex", Paths: []Path{
 		{RootDocuments, "ShareX/ApplicationConfig.json", false},

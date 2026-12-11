@@ -366,6 +366,10 @@ export function PlayGame(arg1, arg2) {
   return window['go']['main']['App']['PlayGame'](arg1, arg2);
 }
 
+export function PrepareBackup(arg1) {
+  return window['go']['main']['App']['PrepareBackup'](arg1);
+}
+
 export function PrivacyApply(arg1) {
   return window['go']['main']['App']['PrivacyApply'](arg1);
 }

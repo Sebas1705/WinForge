@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/Sebas1705/WinForge/internal/gitsafe"
 )
 
 // ErrNoGit means git is not installed.
@@ -70,8 +72,7 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	// Looking must not write: no index refresh, and no repository hook through fsmonitor.
-	cmd := exec.CommandContext(ctx, exe, append([]string{"--no-optional-locks", "-c", "core.fsmonitor=false", "-C", dir}, args...)...)
+	cmd := exec.CommandContext(ctx, exe, gitsafe.Args(dir, args...)...)
 	hide(cmd)
 	out, err := cmd.Output()
 	return string(out), err

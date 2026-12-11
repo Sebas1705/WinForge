@@ -4,12 +4,15 @@
 package profile
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -266,6 +269,18 @@ func (s *Store) Delete(id string) error {
 
 // List returns every stored profile that still parses against the catalog.
 func (s *Store) List(cat *catalog.Catalog) ([]catalog.Profile, error) {
+	out, err := s.Recent(cat)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, err
+}
+
+// Recent is List with the profile written last first.
+func (s *Store) Recent(cat *catalog.Catalog) ([]catalog.Profile, error) {
 	entries, err := os.ReadDir(s.Dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -302,15 +317,12 @@ func (s *Store) List(cat *catalog.Catalog) ([]catalog.Profile, error) {
 			byID[imp.Profile.ID] = cand
 		}
 	}
+	all := slices.SortedFunc(maps.Values(byID), func(a, b found) int {
+		return cmp.Or(b.mod.Compare(a.mod), cmp.Compare(a.p.ID, b.p.ID))
+	})
 	var out []catalog.Profile
-	for _, f := range byID {
+	for _, f := range all {
 		out = append(out, f.p)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].ID < out[j].ID
-	})
 	return out, nil
 }

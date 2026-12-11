@@ -8,6 +8,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/Sebas1705/WinForge/internal/catalog"
+	"github.com/Sebas1705/WinForge/internal/localrecipes"
+	"github.com/Sebas1705/WinForge/internal/pccopy"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/settings"
 )
@@ -32,6 +34,10 @@ type BackupRequest struct {
 	Sets    []string `json:"sets"`
 	Apps    bool     `json:"apps"`    // the list of installed catalog apps, as a profile
 	Folders []string `json:"folders"` // folders the person added
+	// Full makes a copy of the whole PC: the apps, recipes, WinForge's own
+	// files and an inventory of what else is installed.
+	Full     bool   `json:"full"`
+	RepoRoot string `json:"repoRoot"` // where the person keeps their repositories
 }
 
 // BackupResult is what was written and whether it reads back intact.
@@ -43,21 +49,96 @@ type BackupResult struct {
 	Folders  int    `json:"folders"`
 	Verified bool   `json:"verified"`
 	Problems int    `json:"problems"`
+	// Skipped are the files that exist and could not be read.
+	Skipped int `json:"skipped"`
+}
+
+// Coverage is what a full copy would hold and what it would not.
+type Coverage struct {
+	Counts   map[string]int `json:"counts"`
+	Gaps     []pccopy.Gap   `json:"gaps"`
+	OnlyHere []pccopy.Repo  `json:"onlyHere"` // repositories with work that exists only here
+	Suspects []string       `json:"suspects"` // files copied as they are that look like they hold a secret
+}
+
+// backupSystem is what a backup reads from this PC and where it asks to save.
+type backupSystem struct {
+	roots     settings.Roots
+	run       settings.Runner
+	sources   func(repoRoot string) pccopy.Sources
+	configDir string
+	recipes   localrecipes.Sources
+	savePath  func() (string, error)
+}
+
+func (a *App) backupSystem(repoRoot string) (backupSystem, pccopy.Full) {
+	var profilesDir string
+	if store := a.profileStore(); store != nil {
+		profilesDir = store.Dir
+	}
+	if s := a.backupSys; s != nil {
+		return *s, pccopy.Full{Sources: s.sources(repoRoot), ConfigDir: s.configDir, ProfilesDir: profilesDir, Recipes: s.recipes}
+	}
+	s := backupSystem{
+		roots: settings.DefaultRoots(),
+		run:   settings.OSRunner{},
+		savePath: func() (string, error) {
+			return runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+				DefaultFilename: "winforge-backup.zip",
+				Filters:         []runtime.FileFilter{{DisplayName: "WinForge backup (*.zip)", Pattern: "*.zip"}},
+			})
+		},
+	}
+	return s, pccopy.SystemFull(repoRoot, profilesDir)
+}
+
+// installedVersions maps the installed catalog apps to their versions.
+func (a *App) installedVersions() map[string]string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	versions := make(map[string]string, len(a.installed))
+	for id, i := range a.installed {
+		versions[id] = i.Version
+	}
+	return versions
+}
+
+// gather collects what a full copy adds to the chosen settings and folders.
+func (a *App) gather(req BackupRequest, s backupSystem, full pccopy.Full) (*pccopy.Bundle, error) {
+	full.Catalog = a.cat
+	full.Installed = a.installedVersions()
+	full.Host, _ = os.Hostname()
+	if a.backupSys == nil {
+		full.Cards = a.widgetsForProfile()
+	}
+	full.Raw = append(settings.Files(req.Sets, s.roots), req.Folders...)
+	return pccopy.Gather(a.ctx, full)
+}
+
+// PrepareBackup reports what a full copy would hold, before anything is saved.
+func (a *App) PrepareBackup(req BackupRequest) (*Coverage, error) {
+	s, full := a.backupSystem(req.RepoRoot)
+	b, err := a.gather(req, s, full)
+	if err != nil {
+		return nil, err
+	}
+	b.Counts["sets"], b.Counts["folders"] = len(req.Sets), len(req.Folders)
+	return &Coverage{
+		Counts:   b.Counts,
+		Gaps:     append([]pccopy.Gap{}, b.Inventory.Gaps...),
+		OnlyHere: append([]pccopy.Repo{}, pccopy.OnlyHere(b.Inventory.Repos)...),
+		Suspects: append([]string{}, b.Suspects...),
+	}, nil
 }
 
 // CreateBackup asks where to save, writes the backup there and reads it back to
 // check it. It returns an empty result when the dialog is cancelled.
 func (a *App) CreateBackup(req BackupRequest) (*BackupResult, error) {
+	s, full := a.backupSystem(req.RepoRoot)
 	host, _ := os.Hostname()
-	o := settings.Options{IDs: req.Sets, Roots: settings.DefaultRoots(), Run: settings.OSRunner{}, Folders: req.Folders, Host: host, App: version}
-	if req.Apps {
-		a.mu.Lock()
-		versions := make(map[string]string, len(a.installed))
-		for id, i := range a.installed {
-			versions[id] = i.Version
-		}
-		a.mu.Unlock()
-		if len(versions) > 0 {
+	o := settings.Options{IDs: req.Sets, Roots: s.roots, Run: s.run, Folders: req.Folders, Host: host, App: version}
+	if req.Apps && !req.Full {
+		if versions := a.installedVersions(); len(versions) > 0 {
 			raw, err := profile.Export(profile.FromInstalled("backup", "Backup "+host, versions, false))
 			if err != nil {
 				return nil, err
@@ -65,43 +146,30 @@ func (a *App) CreateBackup(req BackupRequest) (*BackupResult, error) {
 			o.Profile, o.Apps = raw, len(versions)
 		}
 	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		DefaultFilename: "winforge-backup.zip",
-		Filters:         []runtime.FileFilter{{DisplayName: "WinForge backup (*.zip)", Pattern: "*.zip"}},
-	})
+	path, err := s.savePath()
 	if err != nil || path == "" {
 		return &BackupResult{}, err
 	}
-	f, err := os.Create(path)
+	if req.Full {
+		b, err := a.gather(req, s, full)
+		if err != nil {
+			return nil, err
+		}
+		o.Profile, o.Apps, o.Extra = b.Profile, b.Apps, b.Extra
+	}
+	m, err := settings.Write(path, o)
 	if err != nil {
 		return nil, err
 	}
-	m, err := settings.Create(f, o)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(path) // never leave a half-written backup that looks real
-		return nil, err
-	}
-	res := &BackupResult{Path: path, Apps: m.Apps, Folders: len(m.Folders)}
-	for _, s := range m.Sets {
-		res.Files += s.Files
-		res.Bytes += s.Bytes
+	res := &BackupResult{Path: path, Apps: m.Apps, Folders: len(m.Folders), Skipped: len(m.Unread), Verified: true}
+	for _, set := range m.Sets {
+		res.Files += set.Files
+		res.Bytes += set.Bytes
 	}
 	for _, fo := range m.Folders {
 		res.Files += fo.Files
 		res.Bytes += fo.Bytes
-	}
-	// Read it back: a backup that cannot be read is worse than none.
-	if r, err := os.Open(path); err == nil {
-		defer r.Close()
-		if st, err := r.Stat(); err == nil {
-			if in, err := settings.Verify(r, st.Size()); err == nil {
-				res.Verified = in.OK()
-				res.Problems = len(in.Damaged) + len(in.Missing) + len(in.Unlisted)
-			}
-		}
+		res.Skipped += fo.Skipped
 	}
 	return res, nil
 }

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Sebas1705/WinForge/internal/gitsafe"
 )
 
 // Volume is a drive with its space in bytes.
@@ -175,18 +177,11 @@ func activity(repo string) time.Time {
 // its content filters are blanked, and nothing is run inside submodules.
 func (s Sources) status(ctx context.Context, repo string) (string, error) {
 	// Fails when there is no such setting, which is the usual case.
-	own, err := s.Git(ctx, repo, "config", "--local", "--includes", "--name-only", "--get-regexp", `^filter\..*\.(clean|process)$`)
+	own, err := s.Git(ctx, repo, "config", "--local", "--includes", "--name-only", "--get-regexp", gitsafe.FilterPattern)
 	if errors.Is(err, ErrNoGit) {
 		return "", err
 	}
-	var args []string
-	for _, key := range strings.Split(own, "\n") {
-		key = strings.TrimSpace(key)
-		if name, ok := strings.CutPrefix(key, "filter."); ok {
-			name = name[:strings.LastIndex(name, ".")]
-			args = append(args, "-c", "filter."+name+".clean=", "-c", "filter."+name+".process=", "-c", "filter."+name+".required=false")
-		}
-	}
+	args := gitsafe.DisableFilters(strings.Split(own, "\n"))
 	return s.Git(ctx, repo, append(args, "status", "--porcelain", "--ignore-submodules=dirty")...)
 }
 
