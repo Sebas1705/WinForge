@@ -176,6 +176,8 @@ describe("backup keeps its results", () => {
         const user = await openApp();
         await user.click(nav().getByRole("button", {name: /Settings backup/}));
         await screen.findByText("Git");
+        // These are about the job, not the full copy, which shows a review first.
+        await user.click(screen.getByRole("checkbox", {name: "Everything on this PC"}));
         return user;
     }
 
@@ -213,7 +215,7 @@ describe("backup keeps its results", () => {
     });
 
     it("keeps the verdict of a backup that was made", async () => {
-        const made: BackupResult = {path: "D:\\copia.zip", files: 3, bytes: 4096, verified: true, problems: 0, apps: 0, folders: 0};
+        const made: BackupResult = {path: "D:\\copia.zip", files: 3, bytes: 4096, verified: true, problems: 0, apps: 0, folders: 0, skipped: 0};
         api.CreateBackup.mockResolvedValue(made);
         const user = await openBackup();
         await user.click(screen.getByRole("button", {name: "Create backup…"}));

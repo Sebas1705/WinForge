@@ -125,7 +125,7 @@ func Gather(ctx context.Context, f Full) (*Bundle, error) {
 	b.Counts = map[string]int{
 		"apps": b.Apps, "packages": len(inv.Packages), "programs": len(inv.Programs), "games": len(inv.Games),
 		"env": len(inv.Env), "features": len(inv.Features), "npm": len(inv.Npm), "go": len(inv.Go),
-		"ollama": len(inv.Ollama), "repos": len(inv.Repos),
+		"ollama": len(inv.Ollama), "repos": len(inv.Repos), "recipes": 0, "profiles": 0,
 	}
 	scan := slices.Clone(f.Raw)
 	for name := range own {

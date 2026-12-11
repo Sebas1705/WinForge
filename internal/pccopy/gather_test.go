@@ -48,6 +48,11 @@ func TestGatherPutsTogetherWhatAFullCopyAdds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, kind := range []string{"apps", "packages", "programs", "games", "env", "features", "npm", "go", "ollama", "repos", "recipes", "profiles"} {
+		if _, ok := b.Counts[kind]; !ok {
+			t.Errorf("no count of %s", kind)
+		}
+	}
 	if b.Apps != 1 {
 		t.Fatalf("apps: %d", b.Apps)
 	}

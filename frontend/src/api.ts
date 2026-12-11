@@ -28,8 +28,19 @@ export interface CompareResult {
 }
 export interface UpdateInfo { current: string; latest: string; available: boolean; url: string; notes: string }
 export interface BackupSet { id: string; files: number; bytes: number }
-export interface BackupRequest { sets: string[]; apps: boolean; folders: string[] }
-export interface BackupResult { path: string; files: number; bytes: number; apps: number; folders: number; verified: boolean; problems: number }
+export interface BackupRequest {
+    sets: string[]; apps: boolean; folders: string[];
+    /** A copy of the whole PC; `repoRoot` is where the repositories are, "" for none. */
+    full: boolean; repoRoot: string;
+}
+/** What a full copy would hold and what it would not. */
+export interface Coverage {
+    counts: Record<string, number>;
+    gaps: { source: string; reason: string }[];
+    onlyHere: { path: string }[];
+    suspects: string[];
+}
+export interface BackupResult { path: string; files: number; bytes: number; apps: number; folders: number; verified: boolean; problems: number; skipped: number }
 export interface SetPreview { id: string; files: number; new: number; changed: number; same: number }
 export interface AppPreview { id: string; name: string; installed: boolean }
 export interface FolderInfo { name: string; dir: string; files: number; bytes: number; skipped: number }
@@ -248,6 +259,7 @@ export const api = Go as unknown as {
     WidgetsImport(): Promise<void>;
     WidgetsToProfile(id: string, include: boolean): Promise<boolean>;
     WidgetsPreviewProfile(id: string): Promise<WidgetsImport>;
+    PrepareBackup(req: BackupRequest): Promise<Coverage>;
     CreateBackup(req: BackupRequest): Promise<BackupResult>;
     PickBackup(): Promise<BackupPreview | null>;
     RestoreSettings(ids: string[]): Promise<RestoreResult>;
