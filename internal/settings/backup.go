@@ -717,7 +717,7 @@ func Restore(ra io.ReaderAt, size int64, ids []string, r Roots, run Runner) (*Re
 		}
 		// A link under the root could send the write, or the copy of the old
 		// file, anywhere on the PC.
-		if contained(r[root], target) != nil || contained(r[root], target+BackupSuffix) != nil {
+		if Contained(r[root], target) != nil || Contained(r[root], target+BackupSuffix) != nil {
 			res.Skipped = append(res.Skipped, f.Name)
 			continue
 		}
@@ -866,7 +866,7 @@ func RestoreFolders(ra io.ReaderAt, size int64, dest string, names []string) (*F
 				continue
 			}
 			target := filepath.Join(base, filepath.FromSlash(rel))
-			if contained(dest, target) != nil || contained(dest, target+partSuffix) != nil {
+			if Contained(dest, target) != nil || Contained(dest, target+partSuffix) != nil {
 				res.Skipped = append(res.Skipped, f.Name)
 				continue
 			}

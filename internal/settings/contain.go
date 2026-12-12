@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-// contained reports why target must not be written: it is not below root, or a
+// Contained reports why target must not be written: it is not below root, or a
 // folder or file below root is a link or junction that could lead elsewhere.
 // root itself may be redirected, as profile folders often are.
-func contained(root, target string) error {
+func Contained(root, target string) error {
 	rel, err := filepath.Rel(root, target)
 	if err != nil {
 		return err
