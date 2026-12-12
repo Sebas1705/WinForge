@@ -10,6 +10,7 @@ import (
 type ToolDirs struct {
 	ProgramFiles string
 	LocalAppData string
+	SystemRoot   string // %SystemRoot%
 }
 
 // tools maps a tool to its place below one of the base folders. The copy
@@ -24,6 +25,7 @@ var tools = map[string]struct {
 	"node":    {func(d ToolDirs) string { return d.ProgramFiles }, `nodejs\node.exe`},
 	"npm-cli": {func(d ToolDirs) string { return d.ProgramFiles }, `nodejs\node_modules\npm\bin\npm-cli.js`},
 	"go":      {func(d ToolDirs) string { return d.ProgramFiles }, `Go\bin\go.exe`},
+	"dism":    {func(d ToolDirs) string { return d.SystemRoot }, `System32\dism.exe`},
 	"ollama":  {func(d ToolDirs) string { return d.LocalAppData }, `Programs\Ollama\ollama.exe`},
 	// Editors whose command line installs extensions (see settings.ExtensionCmd).
 	"code":          {func(d ToolDirs) string { return d.LocalAppData }, `Programs\Microsoft VS Code\bin\code.cmd`},
