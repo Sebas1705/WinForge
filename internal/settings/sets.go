@@ -197,3 +197,21 @@ func (p Path) matches(rel string) bool {
 	}
 	return true
 }
+
+// RunsCode says whether a file of a set runs, or is read as, code: a shell or
+// PowerShell profile, an editor's init script, a Git configuration (aliases and
+// hooks run programs), an SSH configuration (ProxyCommand), a WezTerm Lua
+// configuration, an AutoHotkey script, Rainmeter (skins run commands). A
+// restore never writes these unless they are picked one by one, after the
+// person has read them. Any file whose name says script is treated the same.
+func RunsCode(set, rel string) bool {
+	switch set {
+	case "powershell", "shell", "git", "ssh", "wezterm", "autohotkey", "rainmeter", "vim":
+		return true
+	}
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".ps1", ".psm1", ".sh", ".bat", ".cmd", ".vbs", ".ahk", ".lua", ".vim", ".js", ".py":
+		return true
+	}
+	return false
+}

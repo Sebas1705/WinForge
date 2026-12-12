@@ -79,7 +79,8 @@ func TestBackupAndRestoreToAnotherPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Restored != 3 || res.Extensions != 2 {
+	// .gitconfig runs code (aliases, hooks), so Restore leaves it for a pick.
+	if res.Restored != 2 || res.Extensions != 2 || len(res.Skipped) != 1 || res.Skipped[0] != "git/home/.gitconfig" {
 		t.Fatalf("%+v", res)
 	}
 	b, _ := os.ReadFile(filepath.Join(dst["appdata"], "Code/User/settings.json"))
@@ -101,14 +102,14 @@ func TestBackupAndRestoreToAnotherPC(t *testing.T) {
 
 func TestRestoreKeepsWhatItReplaces(t *testing.T) {
 	src, dst := roots(t), roots(t)
-	write(t, filepath.Join(src["home"], ".gitconfig"), "new")
+	write(t, filepath.Join(src["appdata"], "Code/User/settings.json"), "new")
 	var buf bytes.Buffer
-	if _, err := settings.Backup(&buf, []string{"git"}, src, nil); err != nil {
+	if _, err := settings.Backup(&buf, []string{"vscode"}, src, nil); err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(dst["home"], ".gitconfig")
+	target := filepath.Join(dst["appdata"], "Code/User/settings.json")
 	write(t, target, "mine")
-	res, err := settings.Restore(bytes.NewReader(buf.Bytes()), int64(buf.Len()), []string{"git"}, dst, nil)
+	res, err := settings.Restore(bytes.NewReader(buf.Bytes()), int64(buf.Len()), []string{"vscode"}, dst, nil)
 	if err != nil || res.BackedUp != 1 {
 		t.Fatalf("%v %+v", err, res)
 	}
@@ -118,7 +119,7 @@ func TestRestoreKeepsWhatItReplaces(t *testing.T) {
 		t.Fatalf("old=%q cur=%q", old, cur)
 	}
 	// Restoring the same thing again changes nothing.
-	res, _ = settings.Restore(bytes.NewReader(buf.Bytes()), int64(buf.Len()), []string{"git"}, dst, nil)
+	res, _ = settings.Restore(bytes.NewReader(buf.Bytes()), int64(buf.Len()), []string{"vscode"}, dst, nil)
 	if res.Restored != 0 || res.Unchanged != 1 {
 		t.Fatalf("%+v", res)
 	}
