@@ -84,6 +84,10 @@ type SkippedFile struct {
 }
 
 func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
+	var holds func(string) bool
+	if s.Latest {
+		holds = s.holdsSettings
+	}
 	for _, p := range s.Paths {
 		base := r[p.Root]
 		if base == "" {
@@ -98,6 +102,9 @@ func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
 				skip(p.Rel, relErr)
 				return
 			}
+			if err == nil && s.skips(filepath.Base(abs)) {
+				return
+			}
 			switch {
 			case err != nil:
 				skip(rel, err)
@@ -109,7 +116,7 @@ func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
 				out = append(out, file{p.Root, filepath.ToSlash(rel), abs, fi.Size()})
 			}
 		}
-		expandSettingsPath(base, p.Rel, func(abs string) {
+		expandSettingsPath(base, p.Rel, holds, func(abs string) {
 			if !p.Dir {
 				fi, err := os.Lstat(abs)
 				if !errors.Is(err, fs.ErrNotExist) {
@@ -134,7 +141,7 @@ func (r Roots) files(s Set) (out []file, skipped []SkippedFile) {
 }
 
 // expandSettingsPath expands "*" segments without hiding directory read errors.
-func expandSettingsPath(base, rel string, visit func(string), skip func(string, error)) {
+func expandSettingsPath(base, rel string, holds func(string) bool, visit func(string), skip func(string, error)) {
 	segments := strings.Split(rel, "/")
 	i := slices.IndexFunc(segments, func(s string) bool { return strings.Contains(s, "*") })
 	if i < 0 {
@@ -150,13 +157,16 @@ func expandSettingsPath(base, rel string, visit func(string), skip func(string, 
 		return
 	}
 	rest := strings.Join(segments[i+1:], "/")
+	if holds != nil {
+		entries = newestVersions(entries, func(name string) bool { return holds(filepath.Join(dir, name)) })
+	}
 	for _, entry := range entries {
 		// The same matching as Path.matches, so what is copied can be restored.
 		if ok, err := path.Match(segments[i], entry.Name()); err != nil || !ok {
 			continue
 		}
 		if rest == "" || entry.IsDir() {
-			expandSettingsPath(filepath.Join(dir, entry.Name()), rest, visit, skip)
+			expandSettingsPath(filepath.Join(dir, entry.Name()), rest, holds, visit, skip)
 		}
 	}
 }

@@ -52,7 +52,16 @@ func (s *SettingsStep) Preview(ctx context.Context) ([]Entry, error) {
 		return nil, err
 	}
 	out := []Entry{}
+	var order []string
+	groups := map[string][]settings.Change{}
 	for _, ch := range changes {
+		if g := groupOf(ch); g != "" {
+			if groups[g] == nil {
+				order = append(order, g)
+			}
+			groups[g] = append(groups[g], ch)
+			continue
+		}
 		e := Entry{ID: ch.Set + "/" + ch.File, Title: ch.Set + ": " + ch.File, Detail: ch.State, Done: ch.State == "same"}
 		if ch.Code {
 			e.Risk = "code"
@@ -61,6 +70,9 @@ func (s *SettingsStep) Preview(ctx context.Context) ([]Entry, error) {
 			e.Ticked = !e.Done
 		}
 		out = append(out, e)
+	}
+	for _, g := range order {
+		out = append(out, groupEntry(g, groups[g]))
 	}
 	for _, id := range ids {
 		list, editor, err := settings.ExtensionIDs(r, size, id)
@@ -143,6 +155,10 @@ func (s *SettingsStep) Apply(ctx context.Context, ids []string, progress func(Ou
 			default:
 				progress(Outcome{ID: id, Status: Done, Detail: fmt.Sprintf("%d written, %d already there, %d kept as they were", res.Written, res.Same, res.Kept)})
 			}
+			continue
+		}
+		if strings.HasPrefix(id, groupPrefix) {
+			progress(s.applyGroup(r, size, id))
 			continue
 		}
 		sel := settings.Selection{Files: map[string]bool{}, Extensions: map[string]bool{}}
