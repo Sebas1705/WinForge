@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/system"
+	"regexp"
 	"strings"
 )
 
@@ -20,6 +21,9 @@ const (
 	StepUninstall StepKind = "uninstall"
 	// StepRollback puts an installed app back on an older version (see rollback.go).
 	StepRollback StepKind = "rollback"
+	// StepPackage installs a winget package that is not in the catalog. It comes
+	// from a PC copy, so it is never run without being listed first (see restore).
+	StepPackage StepKind = "package"
 )
 
 // Step is one unit of work.
@@ -144,6 +148,34 @@ func RepairPlan(cat *catalog.Catalog, ids []string) (Plan, error) {
 		r := cat.Recipes[id]
 		p.Steps = append(p.Steps, Step{Kind: StepRecipe, ID: id, Name: r.Description, Admin: r.Admin})
 		p.NeedsAdmin = p.NeedsAdmin || r.Admin
+	}
+	return p, nil
+}
+
+// PackageRef names a winget package outside the catalog.
+type PackageRef struct {
+	ID      string
+	Version string
+}
+
+var (
+	packageID      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	packageVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~:-]{0,63}$`)
+)
+
+// BuildPackagePlan turns package ids into install steps. An id or version that
+// is not a plain winget identifier (a leading dash, a space, a shell character)
+// is refused, so a list that came from a copy can never add an option.
+func BuildPackagePlan(pkgs []PackageRef) (Plan, error) {
+	p := Plan{Steps: []Step{}, AlreadyInstalled: []string{}}
+	for _, k := range pkgs {
+		if !packageID.MatchString(k.ID) {
+			return Plan{}, fmt.Errorf("%q is not a winget package id", k.ID)
+		}
+		if k.Version != "" && !packageVersion.MatchString(k.Version) {
+			return Plan{}, fmt.Errorf("%q is not a package version", k.Version)
+		}
+		p.Steps = append(p.Steps, Step{Kind: StepPackage, ID: k.ID, Name: k.ID, Version: k.Version})
 	}
 	return p, nil
 }

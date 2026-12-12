@@ -107,3 +107,13 @@ func (c *Copy) Reader() (*os.File, int64, error) {
 	}
 	return f, st.Size(), nil
 }
+
+// Profile returns the WinForge profile file of the copy, or nil when it has none.
+func (c *Copy) Profile() ([]byte, error) {
+	f, size, err := c.Reader()
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return settings.Profile(f, size)
+}
