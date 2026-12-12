@@ -107,29 +107,29 @@ func rewrite(t *testing.T, z []byte, name string, content string) []byte {
 
 func TestTamperedEntriesAreDetectedAndNeverWritten(t *testing.T) {
 	src := roots(t)
-	write(t, filepath.Join(src["home"], ".gitconfig"), "good")
-	z, _ := makeBackup(t, settings.Options{IDs: []string{"git"}, Roots: src})
+	write(t, filepath.Join(src["appdata"], "Code/User/settings.json"), "good")
+	z, _ := makeBackup(t, settings.Options{IDs: []string{"vscode"}, Roots: src})
 
-	edited := rewrite(t, z, "git/home/.gitconfig", "evil")
+	edited := rewrite(t, z, "vscode/appdata/Code/User/settings.json", "evil")
 	in, err := settings.Verify(bytes.NewReader(edited), int64(len(edited)))
-	if err != nil || in.OK() || len(in.Damaged) != 1 || in.Damaged[0] != "git/home/.gitconfig" {
+	if err != nil || in.OK() || len(in.Damaged) != 1 || in.Damaged[0] != "vscode/appdata/Code/User/settings.json" {
 		t.Fatalf("%v %+v", err, in)
 	}
 	dst := roots(t)
-	res, err := settings.Restore(bytes.NewReader(edited), int64(len(edited)), []string{"git"}, dst, nil)
+	res, err := settings.Restore(bytes.NewReader(edited), int64(len(edited)), []string{"vscode"}, dst, nil)
 	if err != nil || res.Restored != 0 || len(res.Skipped) != 1 {
 		t.Fatalf("an altered entry must be skipped: %v %+v", err, res)
 	}
-	if _, err := os.Stat(filepath.Join(dst["home"], ".gitconfig")); err == nil {
+	if _, err := os.Stat(filepath.Join(dst["appdata"], "Code/User/settings.json")); err == nil {
 		t.Fatal("an altered file was written")
 	}
 
-	added := rewrite(t, z, "git/home/.gitignore_global", "sneaked in")
+	added := rewrite(t, z, "vscode/appdata/Code/User/keybindings.json", "sneaked in")
 	in, _ = settings.Verify(bytes.NewReader(added), int64(len(added)))
 	if len(in.Unlisted) != 1 {
 		t.Fatalf("an entry added after the backup must be flagged: %+v", in)
 	}
-	res, _ = settings.Restore(bytes.NewReader(added), int64(len(added)), []string{"git"}, dst, nil)
+	res, _ = settings.Restore(bytes.NewReader(added), int64(len(added)), []string{"vscode"}, dst, nil)
 	if res.Restored != 1 || len(res.Skipped) != 1 {
 		t.Fatalf("only the original, checksummed file may be written: %+v", res)
 	}

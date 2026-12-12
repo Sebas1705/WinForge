@@ -25,6 +25,11 @@ var tools = map[string]struct {
 	"npm-cli": {func(d ToolDirs) string { return d.ProgramFiles }, `nodejs\node_modules\npm\bin\npm-cli.js`},
 	"go":      {func(d ToolDirs) string { return d.ProgramFiles }, `Go\bin\go.exe`},
 	"ollama":  {func(d ToolDirs) string { return d.LocalAppData }, `Programs\Ollama\ollama.exe`},
+	// Editors whose command line installs extensions (see settings.ExtensionCmd).
+	"code":          {func(d ToolDirs) string { return d.LocalAppData }, `Programs\Microsoft VS Code\bin\code.cmd`},
+	"code-insiders": {func(d ToolDirs) string { return d.LocalAppData }, `Programs\Microsoft VS Code Insiders\bin\code-insiders.cmd`},
+	"codium":        {func(d ToolDirs) string { return d.LocalAppData }, `Programs\VSCodium\bin\codium.cmd`},
+	"cursor":        {func(d ToolDirs) string { return d.LocalAppData }, `Programs\cursor\resources\app\bin\cursor.cmd`},
 }
 
 // Locate returns the path of a tool in its known install folder.

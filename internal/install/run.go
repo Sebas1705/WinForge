@@ -67,6 +67,26 @@ func WingetArgs(app *catalog.App, version string) []string {
 	return args
 }
 
+// WingetPackageArgs builds the install command line for a winget package that
+// the catalog does not know. The id and version must already be checked (see
+// BuildPackagePlan): they are passed as arguments, never through a shell.
+func WingetPackageArgs(id, version string) []string {
+	args := []string{"install", "--id", id, "--exact", "--source", "winget",
+		"--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"}
+	if version != "" {
+		args = append(args, "--version", version)
+	}
+	return args
+}
+
+// WingetDone says whether a winget exit code means the package is there when
+// the command ends: success, "already installed", "nothing to upgrade" or
+// "done, restart to finish".
+func WingetDone(code int) bool {
+	c := uint32(code)
+	return c == 0 || c == wingetAlreadyInstalled || c == wingetNoUpgrade || c == exitRebootRequired
+}
+
 // WingetUninstallArgs builds the uninstall command line for an installed app.
 func WingetUninstallArgs(app *catalog.App) []string {
 	return []string{"uninstall", "--id", app.Winget, "--exact", "--source", "winget",
@@ -127,6 +147,8 @@ func RunWith(ctx context.Context, cat *catalog.Catalog, plan Plan, ex Executor, 
 			code, err = runWinget(ctx, WingetUninstallArgs(cat.Apps[s.ID]), s, ex, track)
 		case StepRollback:
 			code, err = runRollback(ctx, cat.Apps[s.ID], s, ex, track)
+		case StepPackage:
+			code, err = runWinget(ctx, WingetPackageArgs(s.ID, s.Version), s, ex, track)
 		case StepKit:
 			code, err = runKit(ctx, kit, s, ex, track)
 		case StepRecipe:
@@ -181,7 +203,7 @@ func runWinget(ctx context.Context, args []string, s Step, ex Executor, emit fun
 	if err != nil {
 		return code, fmt.Errorf("could not run winget: %w", err)
 	}
-	if c := uint32(code); c != 0 && c != wingetAlreadyInstalled && c != wingetNoUpgrade && c != exitRebootRequired {
+	if !WingetDone(code) {
 		return code, fmt.Errorf("winget exited with code %#x", uint32(code))
 	}
 	return code, nil

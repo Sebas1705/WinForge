@@ -609,6 +609,8 @@ type Change struct {
 	Set   string `json:"set"`
 	File  string `json:"file"`  // root/relative path, for display
 	State string `json:"state"` // new, changed, same
+	// Code is true for a file that runs, or is read as, code (see RunsCode).
+	Code bool `json:"code,omitempty"`
 }
 
 // Diff compares the archive with this PC without writing anything, so a
@@ -642,7 +644,7 @@ func Diff(ra io.ReaderAt, size int64, ids []string, r Roots) ([]Change, error) {
 				state = "same"
 			}
 		}
-		out = append(out, Change{Set: parts[0], File: root + "/" + rel, State: state})
+		out = append(out, Change{Set: parts[0], File: root + "/" + rel, State: state, Code: RunsCode(parts[0], rel)})
 	}
 	return out, nil
 }
@@ -669,10 +671,18 @@ type Result struct {
 // BackupSuffix is added to a file that a restore replaced.
 const BackupSuffix = ".winforge-bak"
 
-// Restore writes the chosen sets from the archive back to this PC. Every entry
-// must name a file that the set list allows, so a crafted archive cannot write
-// anywhere else; a file that differs is kept next to the new one with
-// BackupSuffix. An entry whose checksum no longer matches is not written.
+// Selection names the entries of an archive to restore. Keys are entry names
+// as they are in the archive: "<set>/<root>/<rel>" for a file and
+// "<set>/extensions.txt" for an editor's extension list.
+type Selection struct {
+	Files      map[string]bool
+	Extensions map[string]bool
+}
+
+// Restore writes the chosen sets from the archive back to this PC, except the
+// files that run as code (see RunsCode): those are only written by
+// RestoreSelected, when someone has picked them one by one. Editor extensions
+// are installed as before.
 func Restore(ra io.ReaderAt, size int64, ids []string, r Roots, run Runner) (*Result, error) {
 	zr, err := open(ra, size)
 	if err != nil {
@@ -684,21 +694,61 @@ func Restore(ra io.ReaderAt, size int64, ids []string, r Roots, run Runner) (*Re
 		}
 	}
 	want := wanted(ids)
-	sums := manifestSums(ra, size)
-	res := &Result{Skipped: []string{}}
-	var total int64
+	sel := Selection{Files: map[string]bool{}, Extensions: map[string]bool{}}
+	var code []string
 	for _, f := range zr.File {
 		parts := strings.SplitN(f.Name, "/", 2)
 		if len(parts) != 2 || !want[parts[0]] {
 			continue
 		}
-		s := find(parts[0])
 		if parts[1] == extensionsRel {
-			if ok := intact(f, sums); !ok {
+			sel.Extensions[f.Name] = true
+			continue
+		}
+		if _, rel, ok := splitRootRel(parts[1]); ok && RunsCode(parts[0], rel) {
+			code = append(code, f.Name)
+			continue
+		}
+		sel.Files[f.Name] = true
+	}
+	res, err := RestoreSelected(ra, size, sel, r, run)
+	if res != nil {
+		res.Skipped = append(res.Skipped, code...)
+	}
+	return res, err
+}
+
+// RestoreSelected writes only the entries of sel. Every entry must name a file
+// that the set list allows, so a crafted archive cannot write anywhere else; a
+// file that differs is kept next to the new one with BackupSuffix. An entry
+// whose checksum no longer matches is not written.
+func RestoreSelected(ra io.ReaderAt, size int64, sel Selection, r Roots, run Runner) (*Result, error) {
+	zr, err := open(ra, size)
+	if err != nil {
+		return nil, err
+	}
+	sums := manifestSums(ra, size)
+	res := &Result{Skipped: []string{}}
+	var total int64
+	for _, f := range zr.File {
+		parts := strings.SplitN(f.Name, "/", 2)
+		if len(parts) != 2 || !(sel.Files[f.Name] || sel.Extensions[f.Name]) {
+			continue
+		}
+		s := find(parts[0])
+		if s == nil {
+			res.Skipped = append(res.Skipped, f.Name)
+			continue
+		}
+		if parts[1] == extensionsRel {
+			if !sel.Extensions[f.Name] || !intact(f, sums) {
 				res.Skipped = append(res.Skipped, f.Name)
 				continue
 			}
 			res.Extensions += installExtensions(f, *s, run)
+			continue
+		}
+		if !sel.Files[f.Name] {
 			continue
 		}
 		root, rel, ok := splitRootRel(parts[1])
@@ -743,6 +793,37 @@ func Restore(ra io.ReaderAt, size int64, ids []string, r Roots, run Runner) (*Re
 	}
 	return res, nil
 }
+
+// ExtensionIDs returns the editor extensions the archive lists for a set, only
+// those shaped like publisher.name, and the editor program that installs them.
+func ExtensionIDs(ra io.ReaderAt, size int64, setID string) (ids []string, editor string, err error) {
+	s := find(setID)
+	if s == nil || s.Extensions == nil {
+		return nil, "", nil
+	}
+	zr, err := open(ra, size)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, f := range zr.File {
+		if f.Name != setID+"/"+extensionsRel {
+			continue
+		}
+		b, err := readEntry(f, 1<<20)
+		if err != nil {
+			return nil, "", err
+		}
+		for _, l := range strings.Split(string(b), "\n") {
+			if l = strings.TrimSpace(l); extensionID.MatchString(l) {
+				ids = append(ids, l)
+			}
+		}
+	}
+	return ids, s.Extensions.Exe, nil
+}
+
+// ExtensionsEntry is the archive entry that lists a set's editor extensions.
+func ExtensionsEntry(setID string) string { return setID + "/" + extensionsRel }
 
 func manifestSums(ra io.ReaderAt, size int64) map[string]string {
 	m, err := ReadManifest(ra, size)
@@ -947,3 +1028,6 @@ func writeEntry(f *zip.File, target, wantSum string) error {
 	}
 	return os.Rename(tmp, target)
 }
+
+// IsExtensionsEntry says whether an archive entry name is a set's extension list.
+func IsExtensionsEntry(name string) bool { return strings.HasSuffix(name, "/"+extensionsRel) }
