@@ -105,7 +105,7 @@ func TestEnvNamesAreValidated(t *testing.T) {
 }
 
 func TestPathEntriesAreApprovedOneByOne(t *testing.T) {
-	existing := t.TempDir()
+	existing := `C:\Present\Folder` // the Exists func below stands in for the disk, so this runs the same on any OS
 	c := envCopy(t, []pccopy.Variable{{Name: "Path", Value: strings.Join([]string{
 		`C:\Have\Already\`, `C:\New\One`, `C:\New\Two`, `%USERPROFILE%\bin`, existing, `C:\Bad"Quote`, "relative\\dir", `C:\a`,
 	}, ";")}})
