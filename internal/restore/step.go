@@ -20,6 +20,9 @@ type Entry struct {
 	Risk string `json:"risk,omitempty"`
 	// Body is text to read before approving, such as a script.
 	Body string `json:"body,omitempty"`
+	// Previous says what this PC holds that the entry would replace, such as the
+	// hash of a file with the same name; empty when nothing differs.
+	Previous string `json:"previous,omitempty"`
 }
 
 // Outcome is what happened to one entry. A Pending outcome says the entry has
