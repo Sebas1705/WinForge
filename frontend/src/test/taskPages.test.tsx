@@ -1,7 +1,7 @@
 import {render, screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import type {BackupPreview, BackupResult, LeftoversResult, UninstallListing} from "../api";
+import type {BackupResult, LeftoversResult, UninstallListing} from "../api";
 import App from "../App";
 import {api, emit, resetApi} from "./apiMock";
 import {healthResult, makeState} from "./fixtures";
@@ -171,32 +171,5 @@ describe("backup: jobs survive leaving the page", () => {
         const tasks = screen.getByRole("heading", {name: "Tasks", level: 2}).closest("section") as HTMLElement;
         await waitFor(() => expect(within(tasks).getByText("Failed")).toBeInTheDocument());
         expect(within(tasks).getByText("disk full")).toBeInTheDocument();
-    });
-
-    it("keeps a running rebuild in the Tasks list and does not let another backup job start", async () => {
-        const restore = pending<{ restored: number; unchanged: number; backedUp: number; extensions: number; skipped: string[] }>();
-        api.RestoreSettings.mockReturnValue(restore.promise);
-        const prev: BackupPreview = {
-            host: "PC-VIEJO", app: "v0.6.0", createdAt: "2026-10-01 10:00", intact: true, checked: true, problems: [],
-            sets: [{id: "git", files: 1, new: 1, changed: 0, same: 0}], apps: [], missing: 0, unknown: [], profile: null, folders: [],
-        };
-        api.PickBackup.mockResolvedValue(prev);
-        const user = await openBackup();
-        await user.click(screen.getByRole("button", {name: "Rebuild from a backup"}));
-        await user.click(screen.getByRole("button", {name: "Choose a backup…"}));
-        await screen.findByText(/From PC-VIEJO/);
-        await user.click(screen.getByRole("button", {name: "Rebuild now"}));
-        await waitFor(() => expect(api.RestoreSettings).toHaveBeenCalledTimes(1));
-        const tasks = await leaveAndReturn(user, /Settings backup/, "Settings backup");
-        expect(within(tasks).getByText("Rebuilding this PC from a backup…")).toBeInTheDocument();
-        expect(within(tasks).getByText("Restoring settings…")).toBeInTheDocument();
-        // The page comes back on the rebuild tab with the preview kept, and the buttons stay locked while the job runs.
-        expect(screen.getByText(/From PC-VIEJO/)).toBeInTheDocument();
-        expect(screen.getByRole("button", {name: /Rebuilding/})).toBeDisabled();
-        await user.click(screen.getByRole("button", {name: "Create a backup"}));
-        expect(screen.getByRole("button", {name: "Create backup…"})).toBeDisabled();
-        restore.resolve({restored: 1, unchanged: 0, backedUp: 0, extensions: 0, skipped: []});
-        await waitFor(() => expect(within(tasks).getByText("Done")).toBeInTheDocument());
-        expect(api.RestoreSettings).toHaveBeenCalledTimes(1);
     });
 });

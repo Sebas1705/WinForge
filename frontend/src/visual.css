@@ -493,3 +493,21 @@ input[type=search]:not(.search):focus-visible { outline: 2px solid var(--accent)
 .taskchip { flex: none; }
 .taskdur { flex: none; min-width: 52px; text-align: right; }
 @media (max-width: 720px) { .taskrow { flex-wrap: wrap; } .taskmain { flex-basis: 100%; } }
+
+/* the restore wizard */
+.restore { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 18px; align-items: start; }
+.restore .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.restore .rail button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.restore .rail button.on { border-color: var(--accent); }
+.restore .rail .num { font: 600 12px var(--font-body); color: var(--muted); }
+.restore .panel { min-width: 0; }
+.restorelist .entry { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-height: 56px; overflow-wrap: anywhere; }
+.restorelist .entry.off { opacity: .7; }
+.restorelist .entry .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.restorelist .script { margin: 6px 0 0 14px; display: grid; gap: 8px; justify-items: start; }
+.restorelist .script pre { margin: 0; padding: 10px 12px; max-height: 18rem; overflow: auto; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono, monospace); }
+.restore .foot { margin-top: 14px; }
+@media (max-width: 720px) {
+    .restore { grid-template-columns: 1fr; }
+    .restore .rail ol { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); overflow-x: auto; padding-bottom: 6px; }
+}
