@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {api, errText, type BackupPreview, type BackupRequest, type BackupSet, type Coverage} from "../api";
+import {api, errText, type BackupRequest, type BackupSet, type Coverage} from "../api";
 import {Icon, type IconName} from "../components/Icon";
 import {Segmented} from "../components/Modals";
 import {TaskViewer} from "../components/TaskViewer";
@@ -8,6 +8,7 @@ import {usePageState} from "../lib/pageState";
 import {usePageStateLive} from "../lib/pageStateLive";
 import {getTasks, runningOf, startTask, tasksOf, useTasks} from "../lib/taskStore";
 import type {Profile} from "../lib/model";
+import {Restore} from "./Restore";
 
 const SET_ICON: Record<string, IconName> = {
     vscode: "code2", "vscode-insiders": "code2", vscodium: "code2", cursor: "code2", jetbrains: "code2", sublime: "code2", vim: "code2", androidstudio: "code2", twinkletray: "monitor", everything: "search", rainmeter: "monitor",
@@ -24,7 +25,6 @@ const filesText = (n: number) => (n === 1 ? t("backup.file1") : t("backup.files"
 const setName = (id: string) => t(`backup.set.${id}` as Key);
 const setHint = (id: string) => t(`backup.set.${id}.hint` as Key);
 
-type Stage = "off" | "wait" | "run" | "ok" | "fail" | "skip";
 
 /** A checklist row: a box, an icon, a title with a line under it, and a note at the end. */
 function Row(p: { checked: boolean; onChange: () => void; icon: IconName; title: string; hint?: string; note?: string; disabled?: boolean; label?: string }) {
@@ -67,7 +67,7 @@ export function Backup(p: {
             </header>
             <p className="muted small hint"><Icon name="shield" size={14}/> {t("backup.safe")}</p>
             <TaskViewer kind="backup"/>
-            {mode === "create" ? <Create {...p}/> : <Rebuild {...p}/>}
+            {mode === "create" ? <Create {...p}/> : <Restore say={p.say} onInstallProfile={p.onInstallProfile}/>}
         </div>
     );
 }
@@ -307,156 +307,3 @@ function Review(p: {
     );
 }
 
-function Rebuild(p: {
-    say: (m: string) => void; advanced: boolean;
-    onInstallProfile: (profile: Profile, done: (o: { ran: boolean; failed: string[] }) => void) => void;
-}) {
-    // The chosen backup, its preview, the ticks and the outcome of each stage are kept while the app runs.
-    const [prev, setPrev] = usePageState<BackupPreview | null>("backup:rebuild:prev", null);
-    const [doApps, setDoApps] = usePageState("backup:rebuild:doApps", false);
-    const [pickedSets, setPickedSets] = usePageState<Set<string>>("backup:rebuild:sets", () => new Set());
-    const [pickedFolders, setPickedFolders] = usePageState<Set<string>>("backup:rebuild:folders", () => new Set());
-    const [dest, setDest] = usePageState("backup:rebuild:dest", "");
-    const [working, setBusy] = useState(false);
-    const job = useBackupJob(p.say);
-    const busy = working || job.busy;
-    const [stages, setStages] = usePageStateLive<Record<"apps" | "settings" | "folders", Stage>>("backup:rebuild:stages", {apps: "off", settings: "off", folders: "off"});
-    const [notes, setNotes] = usePageStateLive<string[]>("backup:rebuild:notes", []);
-
-    const choose = async () => {
-        try {
-            const r = await api.PickBackup();
-            if (!r) return;
-            setPrev(r);
-            setDoApps(r.missing > 0);
-            setPickedSets(new Set(r.sets.filter((s) => s.new + s.changed > 0 || r.sets.length === 1).map((s) => s.id)));
-            setPickedFolders(new Set(r.folders.map((f) => f.name)));
-            setDest("");
-            setStages({apps: "off", settings: "off", folders: "off"});
-            setNotes([]);
-        } catch (e) { p.say(errText(e)); }
-    };
-
-    const pickDest = async () => {
-        try { const d = await api.PickFolder(); if (d) setDest(d); } catch (e) { p.say(errText(e)); }
-    };
-
-    const rebuild = async () => {
-        if (!prev) return;
-        const wantFolders = pickedFolders.size > 0;
-        if (wantFolders && !dest) return p.say(t("backup.needDest"));
-        const handle = job.begin(t("tasks.backup.rebuild"), "rebuild");
-        if (!handle) return;
-        setBusy(true);
-        setNotes([]);
-        const lines: string[] = [];
-        const log = (m: string) => { lines.push(m); setNotes((n) => [...n, m]); };
-        const stage = (k: "apps" | "settings" | "folders", v: Stage) => {
-            setStages((s) => ({...s, [k]: v}));
-            if (v === "run") handle.update({live: t(`tasks.backup.stage.${k}` as Key)});
-        };
-        setStages({apps: doApps ? "wait" : "off", settings: pickedSets.size > 0 ? "wait" : "off", folders: wantFolders ? "wait" : "off"});
-        try {
-            // 1. Apps first: settings only make sense once the apps are there.
-            if (doApps && prev.profile) {
-                stage("apps", "run");
-                const out = await new Promise<{ ran: boolean; failed: string[] }>((res) => p.onInstallProfile(prev.profile as Profile, res));
-                stage("apps", !out.ran ? "skip" : out.failed.length > 0 ? "fail" : "ok");
-                log(out.ran ? t("backup.appsDone") : t("backup.appsCancelled"));
-            }
-            if (pickedSets.size > 0) {
-                stage("settings", "run");
-                try {
-                    const r = await api.RestoreSettings([...pickedSets]);
-                    const extra = (r.extensions > 0 ? t("backup.restoredExt", {n: r.extensions}) : "") + (r.backedUp > 0 ? t("backup.restoredKept", {n: r.backedUp}) : "");
-                    log(t("backup.setsDone", {n: r.restored, extra}));
-                    stage("settings", r.skipped.length > 0 ? "fail" : "ok");
-                } catch (e) { stage("settings", "fail"); log(errText(e)); }
-            }
-            if (wantFolders) {
-                stage("folders", "run");
-                try {
-                    const r = await api.RestoreFolders([...pickedFolders], dest);
-                    log(t("backup.foldersDone", {written: r.written, same: r.same, kept: r.kept}));
-                    stage("folders", r.skipped.length > 0 ? "fail" : "ok");
-                } catch (e) { stage("folders", "fail"); log(errText(e)); }
-            }
-            p.say(t("backup.rebuilt"));
-            handle.done(lines.join(" "));
-        } catch (e) {
-            handle.fail(errText(e));
-            p.say(errText(e));
-        } finally { setBusy(false); }
-    };
-
-    const stageText = (s: Stage) => (s === "off" ? "" : t(`backup.stage.${s}` as Key));
-    const total = pickedFolders.size + pickedSets.size + (doApps ? 1 : 0);
-
-    return (
-        <>
-            <div className="actions">
-                <button className="primary" disabled={busy} onClick={() => void choose()}><Icon name="archive" size={15}/> {t("backup.pick")}</button>
-            </div>
-
-            {prev && (
-                <>
-                    <p className="muted">{prev.host ? t("backup.from", {host: prev.host, date: prev.createdAt, app: prev.app || "?"}) : t("backup.fromUnknown", {date: prev.createdAt})}</p>
-                    {prev.intact && prev.checked && <p className="badge ok" role="status"><Icon name="check" size={14}/> {t("backup.intact")}</p>}
-                    {prev.intact && !prev.checked && <p className="badge warn" role="status"><Icon name="alert" size={14}/> {t("backup.noSums")}</p>}
-                    {!prev.intact && <p className="badge bad" role="alert"><Icon name="alert" size={14}/> {t("backup.damaged", {n: prev.problems.length})}</p>}
-
-                    <section>
-                        <h2>{t("backup.stage.apps")} {stages.apps !== "off" && <span className={`stagebadge ${stages.apps}`}>{stageText(stages.apps)}</span>}</h2>
-                        {prev.apps.length === 0 ? <p className="muted">{t("backup.stage.apps.none")}</p> : (
-                            <ul className="setlist">
-                                <Row checked={doApps} disabled={prev.missing === 0} onChange={() => setDoApps(!doApps)} icon="layers"
-                                     title={t("backup.apps")} hint={t("backup.stage.apps.body", {missing: prev.missing, have: prev.apps.length - prev.missing})}
-                                     note={p.advanced ? prev.apps.filter((a) => !a.installed).map((a) => a.name).join(", ") : undefined}/>
-                            </ul>
-                        )}
-                        {prev.unknown.length > 0 && <p className="muted small">{t("backup.unknownApps", {n: prev.unknown.length})}</p>}
-                    </section>
-
-                    <section>
-                        <h2>{t("backup.stage.settings")} {stages.settings !== "off" && <span className={`stagebadge ${stages.settings}`}>{stageText(stages.settings)}</span>}</h2>
-                        {prev.sets.length === 0 ? <p className="muted">{t("backup.stage.settings.none")}</p> : (
-                            <ul className="setlist">
-                                {prev.sets.map((s) => (
-                                    <Row key={s.id} checked={pickedSets.has(s.id)} onChange={() => setPickedSets(flip(pickedSets, s.id))} icon={SET_ICON[s.id] ?? "settings"}
-                                         title={setName(s.id)} hint={setHint(s.id)} note={t("backup.counts", {new: s.new, changed: s.changed, same: s.same})}/>
-                                ))}
-                            </ul>
-                        )}
-                        {prev.sets.length > 0 && <p className="muted small">{t("backup.restoreHint")}</p>}
-                    </section>
-
-                    <section>
-                        <h2>{t("backup.stage.folders")} {stages.folders !== "off" && <span className={`stagebadge ${stages.folders}`}>{stageText(stages.folders)}</span>}</h2>
-                        {prev.folders.length === 0 ? <p className="muted">{t("backup.stage.folders.none")}</p> : (
-                            <>
-                                <ul className="setlist">
-                                    {prev.folders.map((f) => (
-                                        <Row key={f.dir} checked={pickedFolders.has(f.name)} onChange={() => setPickedFolders(flip(pickedFolders, f.name))} icon="archive"
-                                             title={f.name} note={`${filesText(f.files)} · ${size(f.bytes)}`}/>
-                                    ))}
-                                </ul>
-                                <div className="destrow">
-                                    <span className="muted">{t("backup.dest")}</span>
-                                    <span className="mono grow">{dest || "—"}</span>
-                                    <button onClick={() => void pickDest()}>{t("backup.pickDest")}</button>
-                                </div>
-                            </>
-                        )}
-                    </section>
-
-                    <div className="actions">
-                        <button className="primary big" disabled={busy || total === 0} onClick={() => void rebuild()}>
-                            <Icon name="download" size={16}/> {busy ? t("backup.rebuilding") : t("backup.rebuild")}
-                        </button>
-                    </div>
-                    {notes.length > 0 && <ul className="plain notes" role="status">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-                </>
-            )}
-        </>
-    );
-}

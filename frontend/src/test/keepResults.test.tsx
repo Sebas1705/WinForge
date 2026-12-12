@@ -1,7 +1,7 @@
 import {render, screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import type {BackupPreview, BackupResult, CompareResult, KitCreatePlan, KitCreateResult, LeftoversResult, UninstallListing} from "../api";
+import type {BackupResult, CompareResult, KitCreatePlan, KitCreateResult, LeftoversResult, UninstallListing} from "../api";
 import App from "../App";
 import {api, resetApi} from "./apiMock";
 import {healthResult, makeState} from "./fixtures";
@@ -166,10 +166,6 @@ describe("uninstall keeps the leftovers panel", () => {
 
 describe("backup keeps its results", () => {
     const gone = () => screen.queryByRole("heading", {name: "Settings backup", level: 1});
-    const prev: BackupPreview = {
-        host: "PC-VIEJO", app: "v0.6.0", createdAt: "2026-10-01 10:00", intact: true, checked: true, problems: [],
-        sets: [{id: "git", files: 1, new: 1, changed: 0, same: 0}], apps: [], missing: 0, unknown: [], profile: null, folders: [],
-    };
 
     async function openBackup() {
         api.BackupSets.mockResolvedValue([{id: "git", files: 1, bytes: 90}]);
@@ -180,39 +176,6 @@ describe("backup keeps its results", () => {
         await user.click(screen.getByRole("checkbox", {name: "Everything on this PC"}));
         return user;
     }
-
-    it("keeps the chosen backup's preview and what was ticked, and its verdict", async () => {
-        api.PickBackup.mockResolvedValue(prev);
-        const user = await openBackup();
-        await user.click(screen.getByRole("button", {name: "Rebuild from a backup"}));
-        await user.click(screen.getByRole("button", {name: "Choose a backup…"}));
-        await screen.findByText(/From PC-VIEJO/);
-        await user.click(screen.getByRole("checkbox", {name: "Git"})); // un-tick the pre-ticked set
-        await leaveAndReturn(user, /Settings backup/, gone);
-        expect(await screen.findByText(/From PC-VIEJO/)).toBeInTheDocument();
-        expect(screen.getByText("Checked: nothing was altered or damaged.")).toBeInTheDocument();
-        expect(screen.getByRole("checkbox", {name: "Git"})).not.toBeChecked();
-        expect(api.PickBackup).toHaveBeenCalledTimes(1);
-    });
-
-    it("keeps the outcome of the rebuild", async () => {
-        api.PickBackup.mockResolvedValue(prev);
-        api.RestoreSettings.mockResolvedValue({restored: 1, unchanged: 0, backedUp: 0, extensions: 0, skipped: []});
-        const user = await openBackup();
-        await user.click(screen.getByRole("button", {name: "Rebuild from a backup"}));
-        await user.click(screen.getByRole("button", {name: "Choose a backup…"}));
-        await screen.findByText(/From PC-VIEJO/);
-        await user.click(screen.getByRole("button", {name: "Rebuild now"}));
-        await waitFor(() => expect(api.RestoreSettings).toHaveBeenCalledTimes(1));
-        const notes = await screen.findAllByRole("status");
-        expect(notes.some((n) => /1/.test(n.textContent ?? ""))).toBe(true);
-        const before = screen.getAllByRole("listitem").filter((li) => li.closest("ul.notes")).map((li) => li.textContent);
-        expect(before.length).toBeGreaterThan(0);
-        await leaveAndReturn(user, /Settings backup/, gone);
-        await screen.findByText(/From PC-VIEJO/);
-        expect(screen.getAllByRole("listitem").filter((li) => li.closest("ul.notes")).map((li) => li.textContent)).toEqual(before);
-        expect(api.RestoreSettings).toHaveBeenCalledTimes(1);
-    });
 
     it("keeps the verdict of a backup that was made", async () => {
         const made: BackupResult = {path: "D:\\copia.zip", files: 3, bytes: 4096, verified: true, problems: 0, apps: 0, folders: 0, skipped: 0};

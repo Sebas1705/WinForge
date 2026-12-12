@@ -178,7 +178,28 @@ The *Settings backup* page has two halves.
 
 **A full copy of this PC** adds, on top of the settings and folders you tick, what a rebuild needs: the installed catalog apps as a profile, your local recipes (never their approvals), WinForge's own settings, profiles and cards, and `inventory.json`, a list of other winget packages and programs, Steam games, user environment variables (the value of a secret-looking one is left out), Windows features, global npm packages, Go tools, Ollama models and the git repositories under a folder you choose. Before saving, WinForge says what it could not read, which repositories hold work that exists nowhere else and which files look like they hold a secret. The zip is not encrypted, and the content check is a warning, not a guarantee. Restoring the added parts is not in the app yet.
 
-**Rebuild from a backup** is a three-stage wizard for a new PC: (1) install the apps the backup lists and this PC lacks, with the usual plan, progress and retry; (2) restore the settings, after the apps exist, with a preview of what is new, changed or already identical; (3) restore the folders into a place you choose. It checks the archive first and refuses entries that were altered or added after the backup was made. Existing files are never lost: a replaced setting is kept as `*.winforge-bak`, and folders never overwrite anything. Entries that do not match the fixed list, or try to leave their folder, are skipped.
+**Rebuild from a backup** opens a copy and walks through ten steps. The copy is first copied to a private place and checked against its own checksums, and what you preview is what is applied. Nothing runs until you tick it and press *Apply ticked*; every step can be skipped. See *Restore a copy of this PC* below.
+
+## Restore a copy of this PC
+
+A *full copy* (Backup page, "Everything on this PC", or `winforge-cli backup --full`) is a zip with your catalog apps, other winget packages, local recipes, app settings, folders, WinForge's own settings, user variables, Windows features, npm/Go/Ollama tools and your repositories, plus a list of what could not be carried. **Rebuild from a backup** opens one on a new or reinstalled PC and goes through ten steps, in this order:
+
+1. **Apps**: catalog apps, through the usual install window.
+2. **Other packages**: winget packages outside the catalog, unticked, with the recorded version.
+3. **Local recipes**: each script is shown whole; it runs only after you press *Approve and add* (see ADR 0002). Approvals are never in a copy.
+4. **App settings and folders**: files that run code (shell profiles, scripts) start unticked; replaced files are kept as `*.winforge-bak`; folders never overwrite anything.
+5. **WinForge settings**: its own settings, profiles and widgets.
+6. **Variables and PATH**: each PATH folder is its own choice, the registry type is kept, and the old value is saved so you can put it back by hand. Secrets are never copied.
+7. **Windows features**: one `dism` call, administrator rights required.
+8. **Developer tools**: npm packages, Go tools and Ollama models (unticked, large).
+9. **Repositories**: cloned again from their remotes into a folder you choose; a folder that exists is never touched.
+10. **Left to do by hand**: secrets, sign-ins (browsers, SSH keys, Git hosts, cloud CLIs, game stores), programs nothing installs, and anything that failed. Nothing runs here.
+
+What is **never copied**: passwords, tokens, SSH keys, browser profiles and logins, secret variable values, recipe approvals, and the work in a repository that has no remote or is not pushed (the copy only lists it). The copy is not encrypted, so keep it where only you can read it.
+
+**Resuming**: the copy is first copied to a private place and checked against its own checksums, so what you preview is what is applied. Each result is saved before the next item starts, in a progress file tied to that exact copy. Close the app at any point, open the same copy again and finished items show as done. An item that was running when the app closed is not trusted: it is checked again, or shown as "result unknown". Whatever failed is listed in step 10.
+
+Nothing in the wizard was tried on a real clean PC by the tests: they use fakes. `docs/restore-trial.md` describes the Windows Sandbox trial to do by hand.
 
 ## Games for your emulators
 

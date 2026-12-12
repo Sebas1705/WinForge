@@ -12,7 +12,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/settings"
 )
 
-func makeCopy(t *testing.T, extra map[string][]byte) string {
+func makeCopy(t testing.TB, extra map[string][]byte) string {
 	t.Helper()
 	var buf bytes.Buffer
 	if _, err := settings.Create(&buf, settings.Options{Extra: extra, Host: "TEST-PC"}); err != nil {

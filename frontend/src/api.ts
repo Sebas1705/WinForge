@@ -51,6 +51,16 @@ export interface BackupPreview {
 }
 export interface FolderResult { written: number; same: number; kept: number; skipped: string[]; dest: string }
 export interface RestoreResult { restored: number; unchanged: number; backedUp: number; extensions: number; skipped: string[] }
+export interface RestoreEntry {
+    id: string; title: string; detail?: string; ticked: boolean; done: boolean; blocked?: string;
+    risk?: "" | "code" | "admin"; body?: string; previous?: string;
+}
+export interface RestoreOutcome { id: string; status: "pending" | "done" | "failed" | "skipped" | "unknown"; detail?: string; previous?: string }
+export interface RestoreStepInfo { id: string; count: number; done: number }
+export interface RestoreSummary {
+    host: string; app: string; createdAt: string; sha: string; verified: boolean; hasProfile: boolean; hasInventory: boolean; steps: RestoreStepInfo[];
+}
+export interface RestoreApplyResult { outcomes: RestoreOutcome[]; needsAdmin?: boolean; profile?: Profile }
 export interface EmuSystem { id: string; en: string; es: string }
 export interface EmuSource { id: string; system: string; kind: string; name: string; en: string; es: string; url: string; base?: boolean }
 export interface RunSpec { exes: string[]; hints: string[]; args?: string[]; register?: string[] }
@@ -265,6 +275,12 @@ export const api = Go as unknown as {
     PickBackup(): Promise<BackupPreview | null>;
     RestoreSettings(ids: string[]): Promise<RestoreResult>;
     RestoreFolders(names: string[], dest: string): Promise<FolderResult>;
+    PickRestoreCopy(): Promise<string>;
+    RestoreOpen(path: string): Promise<RestoreSummary>;
+    RestorePreview(step: string): Promise<RestoreEntry[]>;
+    RestoreApply(step: string, ids: string[]): Promise<RestoreApplyResult>;
+    RestoreRecord(step: string, id: string, status: string, detail: string): Promise<void>;
+    RestoreSetDest(kind: string, dir: string): Promise<void>;
     Emulation(): Promise<Emulation>;
     PatchROM(): Promise<PatchResult>;
     PlanRepairs(ids: string[]): Promise<Plan>;
