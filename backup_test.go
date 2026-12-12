@@ -22,7 +22,9 @@ func backupApp(t *testing.T) (*App, string) {
 	a.backupSys = &backupSystem{
 		roots: settings.Roots{settings.RootHome: home},
 		sources: func(string) pccopy.Sources {
-			return pccopy.Sources{Env: func() (map[string]string, error) { return map[string]string{"EDITOR": "vim"}, nil }}
+			return pccopy.Sources{Env: func() (map[string]pccopy.EnvValue, error) {
+				return map[string]pccopy.EnvValue{"EDITOR": {Value: "vim"}}, nil
+			}}
 		},
 		configDir: config,
 		recipes:   localrecipes.Sources{Dirs: []string{filepath.Join(config, "recipes")}},

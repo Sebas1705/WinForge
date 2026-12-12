@@ -342,6 +342,10 @@ export function PickProfileFile() {
   return window['go']['main']['App']['PickProfileFile']();
 }
 
+export function PickRestoreCopy() {
+  return window['go']['main']['App']['PickRestoreCopy']();
+}
+
 export function Plan(arg1) {
   return window['go']['main']['App']['Plan'](arg1);
 }
@@ -418,8 +422,28 @@ export function RestartPC() {
   return window['go']['main']['App']['RestartPC']();
 }
 
+export function RestoreApply(arg1, arg2) {
+  return window['go']['main']['App']['RestoreApply'](arg1, arg2);
+}
+
 export function RestoreFolders(arg1, arg2) {
   return window['go']['main']['App']['RestoreFolders'](arg1, arg2);
+}
+
+export function RestoreOpen(arg1) {
+  return window['go']['main']['App']['RestoreOpen'](arg1);
+}
+
+export function RestorePreview(arg1) {
+  return window['go']['main']['App']['RestorePreview'](arg1);
+}
+
+export function RestoreRecord(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RestoreRecord'](arg1, arg2, arg3, arg4);
+}
+
+export function RestoreSetDest(arg1, arg2) {
+  return window['go']['main']['App']['RestoreSetDest'](arg1, arg2);
 }
 
 export function RestoreSettings(arg1) {

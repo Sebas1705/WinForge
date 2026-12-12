@@ -2828,6 +2828,100 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class RestoreResult {
+	    outcomes: restore.Outcome[];
+	    needsAdmin?: boolean;
+	    profile?: catalog.Profile;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.outcomes = this.convertValues(source["outcomes"], restore.Outcome);
+	        this.needsAdmin = source["needsAdmin"];
+	        this.profile = this.convertValues(source["profile"], catalog.Profile);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RestoreStepInfo {
+	    id: string;
+	    count: number;
+	    done: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreStepInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.count = source["count"];
+	        this.done = source["done"];
+	    }
+	}
+	export class RestoreSummary {
+	    host: string;
+	    app: string;
+	    createdAt: string;
+	    sha: string;
+	    verified: boolean;
+	    hasProfile: boolean;
+	    hasInventory: boolean;
+	    steps: RestoreStepInfo[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.app = source["app"];
+	        this.createdAt = source["createdAt"];
+	        this.sha = source["sha"];
+	        this.verified = source["verified"];
+	        this.hasProfile = source["hasProfile"];
+	        this.hasInventory = source["hasInventory"];
+	        this.steps = this.convertValues(source["steps"], RestoreStepInfo);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class State {
 	    version: string;
@@ -3362,6 +3456,57 @@ export namespace privacy {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace restore {
+	
+	export class Entry {
+	    id: string;
+	    title: string;
+	    detail?: string;
+	    ticked: boolean;
+	    done: boolean;
+	    blocked?: string;
+	    risk?: string;
+	    body?: string;
+	    previous?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Entry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.detail = source["detail"];
+	        this.ticked = source["ticked"];
+	        this.done = source["done"];
+	        this.blocked = source["blocked"];
+	        this.risk = source["risk"];
+	        this.body = source["body"];
+	        this.previous = source["previous"];
+	    }
+	}
+	export class Outcome {
+	    id: string;
+	    status: string;
+	    detail?: string;
+	    previous?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Outcome(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.status = source["status"];
+	        this.detail = source["detail"];
+	        this.previous = source["previous"];
+	    }
 	}
 
 }

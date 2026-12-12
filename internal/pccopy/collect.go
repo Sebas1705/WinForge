@@ -22,7 +22,7 @@ type Sources struct {
 	// Run starts a program and returns what it wrote to standard output.
 	Run func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// Env returns the user's own environment variables.
-	Env func() (map[string]string, error)
+	Env func() (map[string]EnvValue, error)
 	// Programs returns the display names of the uninstall registry.
 	Programs func() ([]string, error)
 	// Features returns the state of the Windows optional features; 1 is enabled.
@@ -55,9 +55,9 @@ func Collect(ctx context.Context, s Sources, inCatalog func(wingetID string) boo
 	if s.Env != nil {
 		env, err := s.Env()
 		inv.gap("env", err)
-		for name, value := range env {
-			v := Variable{Name: name, Value: value}
-			if SecretLooking(name, value) {
+		for name, ev := range env {
+			v := Variable{Name: name, Value: ev.Value, Expand: ev.Expand}
+			if SecretLooking(name, ev.Value) {
 				v.Value, v.Secret = "", true
 			}
 			inv.Env = append(inv.Env, v)

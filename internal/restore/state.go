@@ -84,3 +84,14 @@ func (s *State) Set(path, key string, it Item) error {
 	}
 	return settings.WriteAtomic(path, b)
 }
+
+// Snapshot returns a copy of every item.
+func (s *State) Snapshot() map[string]Item {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]Item, len(s.Items))
+	for k, v := range s.Items {
+		out[k] = v
+	}
+	return out
+}

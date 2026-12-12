@@ -86,7 +86,7 @@ func TestAFullBackupSaysWhatItCouldNotRead(t *testing.T) {
 	r.d.full = func(repoRoot string) (pccopy.Full, error) {
 		asked = repoRoot
 		return pccopy.Full{Sources: pccopy.Sources{
-			Env: func() (map[string]string, error) { return nil, errors.New("registry closed") },
+			Env: func() (map[string]pccopy.EnvValue, error) { return nil, errors.New("registry closed") },
 		}, ConfigDir: t.TempDir()}, nil
 	}
 	out := filepath.Join(t.TempDir(), "copy.zip")

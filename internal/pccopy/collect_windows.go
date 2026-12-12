@@ -45,7 +45,7 @@ func runTool(ctx context.Context, name string, args ...string) ([]byte, error) {
 }
 
 // userEnvironment is the person's own variables; the machine's belong to Windows and installers.
-func userEnvironment() (map[string]string, error) {
+func userEnvironment() (map[string]EnvValue, error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, "Environment", registry.QUERY_VALUE)
 	if err != nil {
 		return nil, err
@@ -55,10 +55,10 @@ func userEnvironment() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
+	out := map[string]EnvValue{}
 	for _, name := range names {
-		if value, _, err := k.GetStringValue(name); err == nil {
-			out[name] = value
+		if value, typ, err := k.GetStringValue(name); err == nil {
+			out[name] = EnvValue{Value: value, Expand: typ == registry.EXPAND_SZ}
 		}
 	}
 	return out, nil

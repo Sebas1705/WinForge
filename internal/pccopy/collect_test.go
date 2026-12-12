@@ -105,12 +105,12 @@ func TestSteamGamesComeFromEveryLibrary(t *testing.T) {
 	}
 }
 
-func TestSecretVariablesLoseTheirValue(t *testing.T) {
-	env := func() (map[string]string, error) {
-		return map[string]string{"Path": "A folder", "API_TOKEN": "example"}, nil
+func TestCaptureKeepsTheRegistryTypeAndSecretsLoseTheirValue(t *testing.T) {
+	env := func() (map[string]EnvValue, error) {
+		return map[string]EnvValue{"Path": {Value: "A folder"}, "API_TOKEN": {Value: "example"}, "Home": {Value: "%USERPROFILE%\\x", Expand: true}}, nil
 	}
 	inv := Collect(context.Background(), Sources{Env: env}, nil)
-	want := []Variable{{Name: "API_TOKEN", Secret: true}, {Name: "Path", Value: "A folder"}}
+	want := []Variable{{Name: "API_TOKEN", Secret: true}, {Name: "Home", Value: "%USERPROFILE%\\x", Expand: true}, {Name: "Path", Value: "A folder"}}
 	if !reflect.DeepEqual(inv.Env, want) {
 		t.Errorf("env = %+v, want %+v", inv.Env, want)
 	}
@@ -130,7 +130,7 @@ func TestEnabledFeaturesOnly(t *testing.T) {
 func TestAFailingSourceBecomesAGap(t *testing.T) {
 	broken := errors.New("access denied")
 	s := Sources{
-		Env:      func() (map[string]string, error) { return nil, broken },
+		Env:      func() (map[string]EnvValue, error) { return nil, broken },
 		Programs: func() ([]string, error) { return nil, broken },
 		Features: func() (map[string]int, error) { return nil, broken },
 		Run:      onlyWinget(t, "", broken),

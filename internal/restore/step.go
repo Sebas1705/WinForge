@@ -52,6 +52,7 @@ type Dirs struct {
 	Recipes  string // the local recipes folder (and its approvals)
 	Roots    settings.Roots
 	Tools    ToolDirs
+	GoBin    string // where `go install` writes
 }
 
 // Env is everything a step needs from the machine.

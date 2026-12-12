@@ -18,11 +18,20 @@ type Game struct {
 	Name  string `json:"name"`
 }
 
+// EnvValue is a variable as the registry holds it: Expand is true for REG_EXPAND_SZ,
+// which Windows expands (%USERPROFILE%) when a program reads it.
+type EnvValue struct {
+	Value  string
+	Expand bool
+}
+
 // Variable is a user environment variable. Value is empty when Secret is set.
 type Variable struct {
-	Name   string `json:"name"`
-	Value  string `json:"value,omitempty"`
-	Secret bool   `json:"secret,omitempty"`
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
+	// Expand says the registry type is REG_EXPAND_SZ.
+	Expand bool `json:"expand,omitempty"`
+	Secret bool `json:"secret,omitempty"`
 }
 
 // GoTool is a program installed with `go install`.

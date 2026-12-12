@@ -15,6 +15,7 @@ import {hub} from '../models';
 import {appconfig} from '../models';
 import {offlinekit} from '../models';
 import {privacy} from '../models';
+import {restore} from '../models';
 import {services} from '../models';
 import {startup} from '../models';
 import {storage} from '../models';
@@ -191,6 +192,8 @@ export function PickFolder():Promise<string>;
 
 export function PickProfileFile():Promise<string>;
 
+export function PickRestoreCopy():Promise<string>;
+
 export function Plan(arg1:catalog.Profile):Promise<install.Plan>;
 
 export function PlanPending():Promise<install.Plan>;
@@ -229,7 +232,17 @@ export function RestartAsAdmin():Promise<void>;
 
 export function RestartPC():Promise<void>;
 
+export function RestoreApply(arg1:string,arg2:Array<string>):Promise<main.RestoreResult>;
+
 export function RestoreFolders(arg1:Array<string>,arg2:string):Promise<settings.FolderResult>;
+
+export function RestoreOpen(arg1:string):Promise<main.RestoreSummary>;
+
+export function RestorePreview(arg1:string):Promise<Array<restore.Entry>>;
+
+export function RestoreRecord(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
+
+export function RestoreSetDest(arg1:string,arg2:string):Promise<void>;
 
 export function RestoreSettings(arg1:Array<string>):Promise<settings.Result>;
 

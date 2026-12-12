@@ -37,7 +37,9 @@ func TestGatherPutsTogetherWhatAFullCopyAdds(t *testing.T) {
 	write(t, filepath.Join(config, "config.json"), "{}")
 
 	b, err := pccopy.Gather(context.Background(), pccopy.Full{
-		Sources:     pccopy.Sources{Env: func() (map[string]string, error) { return map[string]string{"EDITOR": "vim"}, nil }},
+		Sources: pccopy.Sources{Env: func() (map[string]pccopy.EnvValue, error) {
+			return map[string]pccopy.EnvValue{"EDITOR": {Value: "vim"}}, nil
+		}},
 		Catalog:     cat,
 		Installed:   map[string]string{"git": "2.0"},
 		Host:        "pc",
