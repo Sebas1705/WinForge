@@ -12,6 +12,7 @@ import (
 
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/localrecipes"
+	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/restore"
 	"github.com/Sebas1705/WinForge/internal/winfeatures"
 )
@@ -22,6 +23,7 @@ type restoreSystem struct {
 	env        restore.Env
 	reg        restore.Registry
 	features   func() (map[string]int, error)
+	prefs      privacy.System
 	recipes    localrecipes.Sources
 	privateDir string // private copies and progress files
 	pick       func() (string, error)
@@ -57,6 +59,7 @@ func (a *App) restoreSystem() restoreSystem {
 	}
 	return restoreSystem{
 		env: env, reg: restore.UserRegistry(), features: winfeatures.NewSystem().OptionalFeatures, recipes: src, privateDir: private,
+		prefs: privacy.NewSystem(),
 		pick: func() (string, error) {
 			return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 				Filters: []runtime.FileFilter{{DisplayName: "WinForge backup (*.zip)", Pattern: "*.zip"}},
@@ -104,7 +107,7 @@ func (a *App) PickRestoreCopy() (string, error) {
 }
 
 // RestoreOpen copies the zip to a private place, checks it there and builds the
-// ten steps. A second call replaces the first copy.
+// steps. A second call replaces the first copy.
 func (a *App) RestoreOpen(path string) (*RestoreSummary, error) {
 	sys := a.restoreSystem()
 	if sys.privateDir == "" {
@@ -136,6 +139,7 @@ func (a *App) RestoreOpen(path string) (*RestoreSummary, error) {
 		restore.NewWinforgeStep(c, sys.env, a.cat),
 		restore.NewEnvStep(c, sys.env, sys.reg),
 		restore.NewFeaturesStep(c, sys.env, sys.features),
+		restore.NewPreferencesStep(c, sys.env, sys.prefs),
 		restore.NewToolsStep(c, sys.env),
 		restore.NewReposStep(c, sys.env, func() string { return s.reposDest }),
 		restore.NewManualStep(w, func() []string { return a.knownProgramNames(s.apps, c) }),
@@ -186,6 +190,7 @@ func restoreSummary(c *restore.Copy, w *restore.Wizard) *RestoreSummary {
 	}
 	if inv := c.Inventory; inv != nil {
 		counts["packages"], counts["env"], counts["features"] = len(inv.Packages), len(inv.Env), len(inv.Features)
+		counts["preferences"] = len(inv.Preferences)
 		counts["tools"], counts["repos"] = len(inv.Npm)+len(inv.Go)+len(inv.Ollama), len(inv.Repos)
 	}
 	done := map[string]int{}

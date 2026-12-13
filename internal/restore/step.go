@@ -37,7 +37,8 @@ type Outcome struct {
 
 // Step is one stage of the wizard.
 type Step interface {
-	// ID is apps, packages, recipes, settings, winforge, env, features, tools, repos or manual.
+	// ID is apps, packages, recipes, settings, winforge, env, features, preferences, tools,
+	// repos or manual.
 	ID() string
 	// Preview reads this PC and the copy. It writes nothing.
 	Preview(ctx context.Context) ([]Entry, error)
