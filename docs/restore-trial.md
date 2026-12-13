@@ -38,7 +38,7 @@ mapped **read-only**, so the sandbox cannot change them.
 
 1. Install WinForge from the `installer` folder and open it. Go to *Settings backup* > *Rebuild from a backup* > *Choose a copy…*
    and pick the zip from `copy`.
-2. Check that the copy shows as checked, and that the ten steps appear with their counts.
+2. Check that the copy shows as checked, and that the eleven steps appear with their counts.
 3. Go through the steps in order. For each, read what is offered, apply the ticked entries and check the result on the PC
    (apps present, files in place, variables in *Environment variables*, features in *Windows Features*, repositories cloned).
 4. In step 3, open a recipe's script, approve one and confirm that it appears in `%APPDATA%\WinForge\recipes` and that

@@ -12,6 +12,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/pccopy"
+	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/profile"
 )
 
@@ -39,6 +40,11 @@ func TestGatherPutsTogetherWhatAFullCopyAdds(t *testing.T) {
 	b, err := pccopy.Gather(context.Background(), pccopy.Full{
 		Sources: pccopy.Sources{Env: func() (map[string]pccopy.EnvValue, error) {
 			return map[string]pccopy.EnvValue{"EDITOR": {Value: "vim"}}, nil
+		}, Registry: func(_, name string) (privacy.Value, error) {
+			if name != "HideFileExt" {
+				return privacy.Value{}, nil
+			}
+			return privacy.Value{Exists: true, Type: privacy.TypeDWord, Data: []byte{0, 0, 0, 0}}, nil
 		}},
 		Catalog:     cat,
 		Installed:   map[string]string{"git": "2.0"},
@@ -50,10 +56,13 @@ func TestGatherPutsTogetherWhatAFullCopyAdds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{"apps", "packages", "programs", "games", "env", "features", "npm", "go", "ollama", "repos", "recipes", "profiles"} {
+	for _, kind := range []string{"apps", "packages", "programs", "games", "env", "features", "npm", "go", "ollama", "repos", "preferences", "recipes", "profiles"} {
 		if _, ok := b.Counts[kind]; !ok {
 			t.Errorf("no count of %s", kind)
 		}
+	}
+	if b.Counts["preferences"] != 1 {
+		t.Errorf("preferences: %d", b.Counts["preferences"])
 	}
 	if b.Apps != 1 {
 		t.Fatalf("apps: %d", b.Apps)
