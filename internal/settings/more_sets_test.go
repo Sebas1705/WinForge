@@ -15,7 +15,7 @@ func TestAndroidStudioTwinkleTrayEverythingAndRainmeterAreDetected(t *testing.T)
 	}
 	for _, f := range []string{
 		filepath.Join(r[settings.RootAppData], "Google", "AndroidStudio2026.2.1", "options", "editor.xml"),
-		filepath.Join(r[settings.RootAppData], "Google", "AndroidStudio2026.1.3", "keymaps", "mine.xml"),
+		filepath.Join(r[settings.RootAppData], "Google", "AndroidStudio2026.2.1", "keymaps", "mine.xml"),
 		filepath.Join(r[settings.RootAppData], "Google", "Chrome", "options", "not-ours.xml"),
 		filepath.Join(r[settings.RootAppData], "twinkle-tray", "settings.json"),
 		filepath.Join(r[settings.RootAppData], "Everything", "Everything.ini"),

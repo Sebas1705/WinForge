@@ -36,6 +36,12 @@ type Set struct {
 	// Extensions, when set, is the command that lists installed editor
 	// extensions; they are reinstalled on restore rather than copied.
 	Extensions *ExtensionCmd
+	// Skip lists file names (path.Match patterns, any folder) that are never collected: state of this PC,
+	// the signed-in account, or secrets that could sit inside a folder that is copied whole.
+	Skip []string
+	// Latest keeps only the newest version of each product among the folders a "*" matches, such as
+	// AndroidStudio2026.2 and not the 2026.1 it replaced.
+	Latest bool
 }
 
 // ExtensionCmd lists and installs editor extensions through the editor's CLI.
@@ -61,13 +67,13 @@ var Sets = []Set{
 	vscodeLike("vscode-insiders", "Code - Insiders", "code-insiders"),
 	vscodeLike("vscodium", "VSCodium", "codium"),
 	vscodeLike("cursor", "Cursor", "cursor"),
-	{ID: "jetbrains", Paths: []Path{
+	{ID: "jetbrains", Latest: true, Skip: ideState, Paths: []Path{
 		{RootAppData, "JetBrains/*/options", true},
 		{RootAppData, "JetBrains/*/keymaps", true},
 		{RootAppData, "JetBrains/*/codestyles", true},
 		{RootAppData, "JetBrains/*/colors", true},
 	}},
-	{ID: "androidstudio", Paths: []Path{
+	{ID: "androidstudio", Latest: true, Skip: ideState, Paths: []Path{
 		{RootAppData, "Google/AndroidStudio*/options", true},
 		{RootAppData, "Google/AndroidStudio*/keymaps", true},
 		{RootAppData, "Google/AndroidStudio*/codestyles", true},
@@ -156,7 +162,43 @@ var Sets = []Set{
 	{ID: "winget", Paths: []Path{
 		{RootLocalAppData, "Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState/settings.json", false},
 	}},
+	// The theme a PowerShell profile points oh-my-posh at; without it the restored prompt fails.
+	{ID: "ohmyposh", Skip: []string{"*.bak"}, Paths: []Path{{RootHome, ".config/oh-my-posh", true}}},
+	// AI coding agents: instructions, settings, skills and memory. Never their logins (.credentials.json,
+	// .claude.json, auth.json), history or sessions.
+	{ID: "claude", Skip: agentSkip, Paths: []Path{
+		{RootHome, ".claude/CLAUDE.md", false},
+		{RootHome, ".claude/settings.json", false},
+		{RootHome, ".claude/keybindings.json", false},
+		{RootHome, ".claude/agents", true},
+		{RootHome, ".claude/commands", true},
+		{RootHome, ".claude/hooks", true},
+		{RootHome, ".claude/skills", true},
+		{RootHome, ".claude/projects/*/memory", true},
+	}},
+	{ID: "codex", Skip: agentSkip, Paths: []Path{
+		{RootHome, ".codex/config.toml", false},
+		{RootHome, ".codex/local.config.toml", false},
+		{RootHome, ".codex/AGENTS.md", false},
+		{RootHome, ".codex/skills", true},
+	}},
+	{ID: "agentskills", Skip: agentSkip, Paths: []Path{
+		{RootHome, ".agents/skills", true},
+		{RootHome, ".agents/.skill-lock.json", false},
+	}},
 }
+
+// ideState are files a JetBrains IDE or Android Studio keeps in its options folder that describe this PC
+// or the signed-in account, not the person's preferences.
+var ideState = []string{
+	"recentProjects.xml", "recentSolutions.xml", "trusted-paths.xml", "trustedPaths.xml", "jdk.table.xml", "android.sdk.path.xml",
+	"window.state.xml", "other.xml", "actionSummary.xml", "features.usage.statistics.xml", "usage.statistics.xml", "updates.xml",
+	"server_notification_store.xml", "DontShowAgainFeedbackService.xml", "ManagedVirtualDeviceCatalog*.xml", "settingsSync.xml",
+	"googleLoginApplicationSettings.xml", "github.xml", "gitlab.xml", "security.xml", "proxy.settings.xml",
+}
+
+// agentSkip keeps secrets and caches out of the skill and hook folders of AI agents.
+var agentSkip = []string{".env", ".env.*", "*.pem", "*.pfx", "*.key", ".credentials.json", "auth.json", "*.pyc", "*.bak"}
 
 // IDs lists every set id, sorted.
 func IDs() []string {
@@ -206,7 +248,7 @@ func (p Path) matches(rel string) bool {
 // person has read them. Any file whose name says script is treated the same.
 func RunsCode(set, rel string) bool {
 	switch set {
-	case "powershell", "shell", "git", "ssh", "wezterm", "autohotkey", "rainmeter", "vim":
+	case "powershell", "shell", "git", "ssh", "wezterm", "autohotkey", "rainmeter", "vim", "ohmyposh", "claude", "codex", "agentskills":
 		return true
 	}
 	switch strings.ToLower(path.Ext(rel)) {
