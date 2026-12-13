@@ -69,7 +69,9 @@ type Inventory struct {
 	Go       []GoTool   `json:"go,omitempty"`
 	Ollama   []string   `json:"ollama,omitempty"`
 	Repos    []Repo     `json:"repos,omitempty"`
-	Gaps     []Gap      `json:"gaps,omitempty"`
+	// Preferences are the values of the fixed list of Windows preferences.
+	Preferences []Preference `json:"preferences,omitempty"`
+	Gaps        []Gap        `json:"gaps,omitempty"`
 }
 
 // InventoryVersion is the version of the inventory this build writes.
