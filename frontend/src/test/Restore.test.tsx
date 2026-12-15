@@ -12,7 +12,7 @@ import {makeState} from "./fixtures";
 
 vi.mock("../api", async () => (await import("./apiMock")).moduleMock);
 
-const STEPS = ["apps", "packages", "recipes", "settings", "winforge", "env", "features", "tools", "repos", "manual"];
+const STEPS = ["apps", "packages", "recipes", "settings", "winforge", "env", "features", "preferences", "tools", "repos", "manual"];
 
 const summary = (done: Record<string, number> = {}, counts: Record<string, number> = {}): RestoreSummary => ({
     host: "PC-VIEJO", app: "v0.24.0", createdAt: "2026-12-01 10:00", sha: "abc", verified: true, hasProfile: true, hasInventory: true,
@@ -52,18 +52,19 @@ beforeEach(() => {
 });
 
 describe("the restore wizard", () => {
-    it("shows the verified copy, where it is from, and the ten steps in order with their counts", async () => {
+    it("shows the verified copy, where it is from, and the steps in order with their counts", async () => {
         serve({apps: [entry("a"), entry("b"), entry("c")]});
         await open(summary({}, {apps: 3, env: 2}));
         await screen.findByRole("checkbox", {name: "a"});
         expect(screen.getByText("Checked: nothing was altered or damaged.")).toBeInTheDocument();
         const rail = within(screen.getByRole("navigation", {name: "Steps"}));
         const buttons = rail.getAllByRole("button");
-        expect(buttons).toHaveLength(10);
+        expect(buttons).toHaveLength(11);
         expect(buttons[0]).toHaveTextContent("Apps");
         expect(buttons[0]).toHaveTextContent("0/3");
         expect(buttons[5]).toHaveTextContent("Variables and PATH");
-        expect(buttons[9]).toHaveTextContent("Left to do by hand");
+        expect(buttons[7]).toHaveTextContent("Windows preferences");
+        expect(buttons[10]).toHaveTextContent("Left to do by hand");
         expect(api.RestoreOpen).toHaveBeenCalledWith("D:\\copy.zip");
     });
 
@@ -187,6 +188,24 @@ describe("the restore wizard", () => {
         expect(screen.queryByRole("button", {name: "Apply ticked"})).not.toBeInTheDocument();
     });
 
+    it.each([
+        ["en", "Windows preferences", /after you sign out/, "File name extensions"],
+        ["es", "Preferencias de Windows", /al cerrar sesión/, "Extensiones de archivo"],
+    ] as const)("names the preferences step and its entries in %s", async (lang, step, hint, title) => {
+        serve({preferences: [entry("file-extensions", {detail: "HideFileExt = 0", previous: "1"})]});
+        const user = await open();
+        await user.click(within(screen.getByRole("navigation", {name: "Steps"})).getByRole("button", {name: /Windows preferences/}));
+        if (lang === "es") {
+            await user.click(screen.getByRole("button", {name: "Appearance and language"}));
+            await user.click(within(screen.getByRole("dialog")).getByRole("button", {name: "Español"}));
+            await user.keyboard("{Escape}");
+        }
+        expect(await screen.findByRole("heading", {name: `8 · ${step}`})).toBeInTheDocument();
+        expect(screen.getByText(hint)).toBeInTheDocument();
+        expect(await screen.findByRole("checkbox", {name: title})).toBeChecked();
+        expect(screen.queryByText("file-extensions")).not.toBeInTheDocument();
+    });
+
     it("keeps the open copy and the step when the page is left and visited again", async () => {
         serve({packages: [entry("Some.Pkg", {title: "Some.Pkg"})]});
         const user = await open(summary({apps: 1}));
@@ -206,6 +225,14 @@ describe("the restore wizard's text and layout", () => {
             expect(DICTS.es[key]).toBeTruthy();
         }
         for (const key of ["restore.step.apps.hint", "restore.apply", "restore.admin"] as const) expect(restoreEs[key]).not.toBe(restoreEn[key]);
+    });
+
+    it("names every preference of the Go list in both languages", () => {
+        const go = readFileSync(resolve(__dirname, "../../../internal/pccopy/preferences.go"), "utf8");
+        const ids = [...go.matchAll(/^\t\{"([a-z0-9-]+)", \w+Key,/gm)].map((m) => m[1]);
+        expect(ids).toHaveLength(17);
+        const named = Object.keys(restoreEn).filter((k) => k.startsWith("restore.pref."));
+        expect(named.sort()).toEqual(ids.map((id) => `restore.pref.${id}`).sort());
     });
 
     const css = readFileSync(resolve(__dirname, "../visual.css"), "utf8");
