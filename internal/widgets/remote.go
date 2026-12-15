@@ -201,11 +201,17 @@ func (s Sources) runnerOf(ctx context.Context, container string) (repo, name str
 
 func (s Sources) runners(ctx context.Context, card Card, lang string) (View, error) {
 	var view View
-	out, err := s.tool(ctx, lang, "docker", "ps", "-a", "--filter", "name=^"+card.Filter, "--format", "{{.Names}}|{{.State}}")
+	format, fields := "{{.Names}}|{{.State}}", 2
+	if card.AutoRestart {
+		format, fields = format+"|{{.Status}}", 3
+	}
+	out, err := s.tool(ctx, lang, "docker", "ps", "-a", "--filter", "name=^"+regexp.QuoteMeta(card.Filter), "--format", format)
 	if err != nil {
 		return view, err
 	}
-	containers := rows(out, 2)
+	containers := slices.DeleteFunc(rows(out, fields), func(c []string) bool {
+		return !strings.HasPrefix(c[0], card.Filter)
+	})
 	type registration struct{ repo, name string }
 	found := make([]registration, len(containers))
 	together(len(containers), func(i int) {
@@ -226,7 +232,10 @@ func (s Sources) runners(ctx context.Context, card Card, lang string) (View, err
 
 	var online, busy int
 	for i, c := range containers {
-		item := Item{Title: strings.TrimPrefix(c[0], card.Filter), Right: "offline", Color: red}
+		item := Item{Name: c[0], Title: strings.TrimPrefix(c[0], card.Filter), Right: "offline", Color: red, state: c[1]}
+		if fields == 3 {
+			item.status = c[2]
+		}
 		if c[1] == "running" {
 			item.Right, item.Color = "up", amber
 		}
@@ -291,12 +300,19 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	var view View
 	// Each of these takes seconds on its own, so they are asked together.
 	var out, list, usage, ids string
-	var err, usageErr error
+	var err, listErr, usageErr error
+	allContainers := actionMode(card.Click) || card.AutoRestart
 	questions := []func(){
 		func() {
 			out, err = s.tool(ctx, lang, "docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}")
 		},
-		func() { list, _ = s.Run(ctx, "docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}") },
+		func() {
+			if allContainers {
+				list, listErr = s.tool(ctx, lang, "docker", "ps", "-a", "--format", "{{.Names}}|{{.Image}}|{{.Status}}|{{.State}}")
+			} else {
+				list, _ = s.Run(ctx, "docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}")
+			}
+		},
 	}
 	if !card.HideUsage {
 		questions = append(questions,
@@ -306,12 +322,25 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 			func() { ids, _ = s.Run(ctx, "docker", "images", "-q") })
 	}
 	together(len(questions), func(i int) { questions[i]() })
-	if err != nil {
+	if err != nil && !allContainers {
 		return view, err
 	}
-	images, unhealthy := map[string]string{}, map[string]bool{}
-	for _, c := range rows(list, 3) {
-		images[c[0]], unhealthy[c[0]] = c[1], strings.Contains(c[2], "unhealthy")
+	if listErr != nil {
+		return view, listErr
+	}
+	fields := 3
+	if allContainers {
+		fields = 4
+	}
+	listed := rows(list, fields)
+	items := make(map[string]Item, len(listed))
+	desktop := dockerDesktop()
+	for _, c := range listed {
+		item := Item{Name: c[0], Title: c[0], Detail: c[1], Open: desktop, status: c[2], state: "running"}
+		if allContainers {
+			item.state = c[3]
+		}
+		items[item.Name] = item
 	}
 	type container struct {
 		name     string
@@ -320,6 +349,9 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	var all []container
 	var cpu, mem float64
 	for _, c := range rows(out, 3) {
+		if allContainers && items[c[0]].state != "running" {
+			continue
+		}
 		used, _, _ := strings.Cut(c[2], "/")
 		percent, _ := strconv.ParseFloat(strings.TrimSuffix(c[1], "%"), 64)
 		all = append(all, container{c[0], percent, megabytes(used)})
@@ -327,17 +359,37 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 	}
 	slices.SortStableFunc(all, func(a, b container) int { return cmp.Compare(b.mem, a.mem) })
 	for _, c := range all {
-		color := green
-		if unhealthy[c.name] {
-			color = red
+		item := items[c.name]
+		item.Name, item.Title, item.Open = c.name, c.name, desktop
+		item.Right, item.Color = fmt.Sprintf("%.1f%%   %s", c.cpu, memory(c.mem)), green
+		if item.unhealthy() {
+			item.Color = red
 		}
-		view.Items = append(view.Items, Item{Title: c.name, Detail: images[c.name], Right: fmt.Sprintf("%.1f%%   %s", c.cpu, memory(c.mem)), Color: color,
-			Open: dockerDesktop()})
+		view.Items = append(view.Items, item)
+		delete(items, c.name)
+	}
+	running := len(all)
+	if allContainers {
+		for _, c := range listed {
+			item, ok := items[c[0]]
+			if !ok {
+				continue
+			}
+			item.Right, item.Color = word(lang, "stopped"), grey
+			if item.state == "running" {
+				running++
+				item.Right, item.Color = "", green
+				if item.unhealthy() {
+					item.Color = red
+				}
+			}
+			view.Items = append(view.Items, item)
+		}
 	}
 	view.Head, view.HeadColor = word(lang, "running"), green
-	view.Summary = fmt.Sprintf("%d up  ·  CPU %.1f%%  ·  %s", len(all), cpu, memory(mem))
+	view.Summary = fmt.Sprintf("%d up  ·  CPU %.1f%%  ·  %s", running, cpu, memory(mem))
 	if card.HideUsage {
-		return view, nil
+		return view, err
 	}
 	if usageErr != nil {
 		return view, usageErr
@@ -359,7 +411,7 @@ func (s Sources) docker(ctx context.Context, card Card, lang string) (View, erro
 		{Title: word(lang, "volumes"), Right: field("Local Volumes", 1)},
 		{Title: word(lang, "cache"), Right: field("Build Cache", 1)},
 	}
-	return view, nil
+	return view, err
 }
 
 func (s Sources) ai(ctx context.Context, card Card, lang string) (View, error) {

@@ -130,9 +130,15 @@ func (r Rainmeter) OtherSkins() []string {
 
 func (r Rainmeter) dir(id string) string { return filepath.Join(r.Skins, root, folders[id]) }
 
+func (r Rainmeter) dataPath(id string) string { return filepath.Join(r.dir(id), "data.inc") }
+
 // WriteData refreshes one card's values.
 func (r Rainmeter) WriteData(id string, view View) error {
-	return writeFile(filepath.Join(r.dir(id), "data.inc"), Data(view))
+	path, data := r.dataPath(id), Data(view)
+	if containerCard(id) {
+		return actions.publish(path, view, data)
+	}
+	return writeFile(path, data)
 }
 
 // Apply writes the skins of the cards that are on and shows, moves or hides each one.
@@ -241,7 +247,7 @@ func (r Rainmeter) Redraw(id string, card Card, view View) error {
 		}
 		changed = true
 	}
-	if !changed || r.Running == nil || !r.Running() {
+	if (!changed && !view.controls) || r.Running == nil || !r.Running() {
 		return nil
 	}
 	return r.Bang("!Refresh", root+`\`+folders[id])

@@ -53,6 +53,8 @@ type Card struct {
 	Include     []string `json:"include"` // GitHub owners or owner/repository; empty means all
 	Exclude     []string `json:"exclude"`
 	Filter      string   `json:"filter"` // beginning of the runner containers' names
+	Click       string   `json:"click"`
+	AutoRestart bool     `json:"autoRestart"`
 	HideUsage   bool     `json:"hideUsage"`
 	HideOllama  bool     `json:"hideOllama"`
 	HideClaude  bool     `json:"hideClaude"`
@@ -94,6 +96,12 @@ func (c Config) Normalized() Config {
 		card.Include, card.Exclude, card.Hidden = cleanList(card.Include), cleanList(card.Exclude), cleanList(card.Hidden)
 		if card.Filter == "" || !filterPattern.MatchString(card.Filter) {
 			card.Filter = "runner-"
+		}
+		if !containerCard(id) {
+			card.AutoRestart = false
+		}
+		if !containerCard(id) || !actionMode(card.Click) {
+			card.Click = "open"
 		}
 		if card.WarnAt < 1 || card.WarnAt > 100 {
 			card.WarnAt = 85

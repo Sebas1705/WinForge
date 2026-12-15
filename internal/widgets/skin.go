@@ -165,8 +165,16 @@ func Skin(card Card, view View) []byte {
 		mark = 1
 	}
 	counter := map[string]string{"github": "head", "ai": "head", "projects": "note", "reviews": "note", "docker": "note"}[view.ID]
-	c.line("[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=%d\nMoreRows=%d\nChars=%d\nMoreChars=%d\nMark=%d\nBarWidth=%s\nBarHeight=%s\nOf=%s\nCounter=%s\n",
+	c.line("[mScript]\nMeasure=Script\nScriptFile=#CURRENTPATH#card.lua\nRows=%d\nMoreRows=%d\nChars=%d\nMoreChars=%d\nMark=%d\nBarWidth=%s\nBarHeight=%s\nOf=%s\nCounter=%s",
 		rows, moreRows, main.chars, max(more.chars, 1), mark, c.n(198.7), c.n(5.9), of, counter)
+	if containerCard(view.ID) && actionMode(card.Click) {
+		stop, restart, start := "click again to stop", "click again to restart", "click again to start"
+		if view.Lang == "es" {
+			stop, restart, start = "pulsa otra vez para parar", "pulsa otra vez para reiniciar", "pulsa otra vez para arrancar"
+		}
+		c.line("Click=%s\nConfirmStop=%s\nConfirmRestart=%s\nConfirmStart=%s", card.Click, stop, restart, start)
+	}
+	c.line("")
 	c.line("; The data file is read again once a minute.")
 	c.line("[mTick]\nMeasure=Calc\nFormula=Counter %% 240\nIfCondition=mTick=239\nIfTrueAction=[!Refresh]\nDynamicVariables=1\n")
 	c.panel(baseWidth, height)
@@ -274,6 +282,7 @@ func (c *canvas) rows(prefix string, section, count int, top float64, l layout, 
 
 // script fills the rows, scrolls them, slides a long name under the pointer and records where the card is.
 const script = `local lists, last, tick, over, step = {}, '', 0, nil, 0
+local click, armed, confirm, control
 
 local function var(name) return SKIN:GetVariable(name) or '' end
 
@@ -311,8 +320,12 @@ local function paint()
       local used = i <= n
       local function value(key) return used and var(p .. key .. i) or '' end
       local color = used and var(p .. 'C' .. i) or '255,255,255,0'
-      set(p .. 'Name' .. r, 'Text', title(l, r))
-      set(p .. 'Right' .. r, 'Text', value('R'))
+      local pending = armed and armed.list == l and armed.index == i
+      set(p .. 'Name' .. r, 'Text', pending and '' or title(l, r))
+      set(p .. 'Right' .. r, 'Text', pending and armed.label or value('R'))
+      if click and p == '' then
+        set(p .. 'Right' .. r, 'FontColor', pending and '251,191,36,255' or '255,255,255,185')
+      end
       set(p .. 'Detail' .. r, 'Text', value('D'))
       if l.mark then
         local mark = (color == '74,222,128,255' and '✔') or (color == '248,113,113,255' and '✘') or (color == '251,191,36,255' and '●') or '–'
@@ -341,6 +354,17 @@ end
 
 function Initialize()
   lists = {}
+  local mode = SELF:GetOption('Click')
+  if mode == 'stop' or mode == 'restart' then
+    click = mode
+    confirm = {stop = SELF:GetOption('ConfirmStop'), restart = SELF:GetOption('ConfirmRestart'), start = SELF:GetOption('ConfirmStart')}
+    local open = Open
+    Open = function(list, row)
+      if list == 1 and lists[list] then control(lists[list], row); return end
+      if armed then armed = nil; paint() end
+      open(list, row)
+    end
+  end
   local function add(prefix, rows, limit, mark, counter)
     if rows > 0 then
       lists[#lists + 1] = {prefix = prefix, rows = rows, chars = limit, mark = mark, counter = counter, off = tonumber(var(prefix .. 'Off')) or 0,
@@ -353,6 +377,8 @@ end
 
 function Update()
   tick = tick + 1
+  local expired = armed and tick >= armed.untilTick
+  if expired then armed = nil end
   local here = SKIN:GetX() .. ' ' .. SKIN:GetY()
   if here ~= last then
     local f = io.open(SKIN:GetVariable('CURRENTPATH') .. 'position.txt', 'w')
@@ -365,24 +391,59 @@ function Update()
   if over then
     step = step + 1
     paint()
-  elseif tick % 4 == 1 then
+  elseif expired or tick % 4 == 1 then
     paint()
   end
 end
 
 function Hover(list, row)
+  if armed and tick >= armed.untilTick then armed = nil end
   over, step = nil, 0
   if lists[list] then over = {list = lists[list], row = row} end
   paint()
 end
 
 function Scroll(list, by)
+  armed = nil
   local l = lists[list]
   if not l then return end
   local n = tonumber(var(l.prefix .. 'N')) or 0
   l.off = math.max(0, math.min(l.off + by, n - l.rows))
   SKIN:Bang('!SetVariable', l.prefix .. 'Off', l.off)
   SKIN:Bang('!WriteKeyValue', 'Variables', l.prefix .. 'Off', l.off) -- survives the minute's refresh
+  paint()
+end
+
+local function displayedRowsAreCurrent(path)
+  local data = io.open(path .. 'data.inc', 'rb')
+  if not data then return false end
+  local header = data:read(192) or ''
+  data:close()
+  local revision = header:gsub('%z', ''):match('ActionRows=([0-9a-f]+)')
+  return revision and revision == var('ActionRows')
+end
+
+control = function(l, row)
+  local index = l.off + row
+  local previous = armed
+  armed = nil
+  local path = SKIN:GetVariable('CURRENTPATH')
+  if index <= (tonumber(var('N')) or 0) and displayedRowsAreCurrent(path) then
+    if not previous or tick >= previous.untilTick then
+      local mode = var('S' .. index) == '1' and 'start' or click
+      armed = {list = l, index = index, untilTick = tick + 16, label = confirm[mode]}
+    elseif previous.index == index then
+      local f = io.open(path .. 'action.tmp', 'w')
+      if f then
+        local written = f:write(click .. '|1|' .. index)
+        local closed = f:close()
+        if written and closed and displayedRowsAreCurrent(path) then
+          os.rename(path .. 'action.tmp', path .. 'action.txt')
+        end
+        os.remove(path .. 'action.tmp')
+      end
+    end
+  end
   paint()
 end
 

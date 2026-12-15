@@ -4256,6 +4256,8 @@ export namespace widgets {
 	    include: string[];
 	    exclude: string[];
 	    filter: string;
+	    click: string;
+	    autoRestart: boolean;
 	    hideUsage: boolean;
 	    hideOllama: boolean;
 	    hideClaude: boolean;
@@ -4283,6 +4285,8 @@ export namespace widgets {
 	        this.include = source["include"];
 	        this.exclude = source["exclude"];
 	        this.filter = source["filter"];
+	        this.click = source["click"];
+	        this.autoRestart = source["autoRestart"];
 	        this.hideUsage = source["hideUsage"];
 	        this.hideOllama = source["hideOllama"];
 	        this.hideClaude = source["hideClaude"];

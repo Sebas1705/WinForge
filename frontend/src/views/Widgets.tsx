@@ -170,6 +170,20 @@ export function Widgets({onInstallRainmeter}: {onInstallRainmeter: () => void}) 
                         {id === "docker" && <div className="hub-setup-actions">
                             {check(!card.hideUsage, t("widgets.usage"), (on) => change(id, {hideUsage: !on}))}
                         </div>}
+                        {(id === "docker" || id === "runners") && <>
+                            <div className="hub-setup-actions">
+                                <label>{t("widgets.click")}{" "}
+                                    <select value={card.click} aria-describedby={`widgets-confirm-stop-${id}`}
+                                            onChange={(e) => change(id, {click: e.target.value as WidgetCard["click"]})}>
+                                        <option value="open">{t("widgets.clickOpen")}</option>
+                                        <option value="stop">{t("widgets.clickStop")}</option>
+                                        <option value="restart">{t("widgets.clickRestart")}</option>
+                                    </select>
+                                </label>
+                                {check(card.autoRestart, t("widgets.autoRestart"), (on) => change(id, {autoRestart: on}))}
+                            </div>
+                            <p id={`widgets-confirm-stop-${id}`} className="muted">{t("widgets.confirmStop")}</p>
+                        </>}
                         {id === "ai" && <div className="hub-setup-actions">
                             {check(!card.hideOllama, "Ollama", (on) => change(id, {hideOllama: !on}))}
                             {check(!card.hideClaude, t("widgets.claude"), (on) => change(id, {hideClaude: !on}))}
