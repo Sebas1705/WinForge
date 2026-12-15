@@ -1,4 +1,4 @@
-import {render, screen, waitFor} from "@testing-library/react";
+import {render, screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {setLang} from "../lib/i18n";
@@ -10,7 +10,7 @@ vi.mock("../api", async () => (await import("./apiMock")).moduleMock);
 
 const card: WidgetCard = {on: false, x: 0, y: 0, placed: false, scale: 1, accent: "#f472b6", title: "", rows: 4,
     folders: [], drives: [], onlyChanged: false, warnAt: 85, criticalAt: 95, include: null, exclude: null, filter: "runner-", hidden: null,
-    hideUsage: false, hideOllama: false, hideClaude: false};
+    hideUsage: false, hideOllama: false, hideClaude: false, click: "open", autoRestart: false};
 const state = (part: Partial<WidgetsState> = {}): WidgetsState => ({
     config: {version: 1, language: "en", cards: {disks: card, projects: {...card, folders: ["D:\\code"]}, github: card, monitor: card}},
     installed: true, drives: ["C:", "D:"], otherSkins: [], ...part,
@@ -25,6 +25,36 @@ beforeEach(() => {
 });
 
 describe("widgets page", () => {
+    it.each([
+        ["en", "Click on a row", "Open", "Stop", "Restart just this once", "Restart containers that stop by themselves", "Save and apply"],
+        ["es", "Al hacer clic en una fila", "Abrir", "Parar", "Reiniciar solo ahora", "Reiniciar solos los que se paren", "Guardar y aplicar"],
+    ] as const)("saves the container controls in %s", async (lang, click, open, stop, restart, autoRestart, save) => {
+        setLang(lang);
+        const base = state();
+        api.WidgetsState.mockResolvedValue(state({
+            config: {...base.config, cards: {...base.config.cards, docker: card, runners: card}},
+        }));
+        const user = userEvent.setup();
+        render(<Widgets onInstallRainmeter={() => {}}/>);
+        const docker = within(await screen.findByRole("group", {name: "Docker"}));
+        const runners = within(screen.getByRole("group", {name: "CI runners"}));
+        expect(screen.getAllByRole("combobox", {name: click})).toHaveLength(2);
+        expect(screen.getAllByRole("checkbox", {name: autoRestart})).toHaveLength(2);
+        const select = docker.getByRole("combobox", {name: click});
+        expect(select).toHaveValue("open");
+        for (const name of [open, stop, restart]) expect(docker.getByRole("option", {name})).toBeInTheDocument();
+        expect(docker.getByRole("checkbox", {name: autoRestart})).not.toBeChecked();
+        await user.selectOptions(select, "stop");
+        await user.selectOptions(runners.getByRole("combobox", {name: click}), "restart");
+        await user.click(docker.getByRole("checkbox", {name: autoRestart}));
+        await user.click(screen.getByRole("button", {name: save}));
+        await waitFor(() => expect(api.WidgetsSave).toHaveBeenCalledOnce());
+        expect(api.WidgetsSave.mock.calls[0][0].cards).toMatchObject({
+            docker: {click: "stop", autoRestart: true},
+            runners: {click: "restart", autoRestart: false},
+        });
+    });
+
     it("saves each new card's own options", async () => {
         const user = userEvent.setup();
         render(<Widgets onInstallRainmeter={() => {}}/>);

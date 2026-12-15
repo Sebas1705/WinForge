@@ -5,19 +5,35 @@ import (
 	"errors"
 	"log"
 	"reflect"
+	"sync"
 	"time"
 )
 
 // Interval between two readings of the cards' data.
 const Interval = 2 * time.Minute
 
+// Keep a periodic reading from overwriting the fresh rows after a manual action.
+var readingMu sync.Mutex
+
 // Collect writes the data of every card that is on.
 func Collect(ctx context.Context, dir string, r Rainmeter, s Sources) error {
+	readingMu.Lock()
+	defer readingMu.Unlock()
+	return collect(ctx, dir, r, s, "")
+}
+
+func collect(ctx context.Context, dir string, r Rainmeter, s Sources, only string) error {
 	cfg, err := Load(dir)
 	if err != nil {
 		return err
 	}
-	views := collectAll(cfg, func(id string, card Card) View { return s.Collect(ctx, id, card, cfg.Language) })
+	read := func(id string, card Card) View { return s.Collect(ctx, id, card, cfg.Language) }
+	views := map[string]View{}
+	if only == "" {
+		views = collectAll(cfg, read)
+	} else if card := cfg.Cards[only]; card.On {
+		views[only] = read(only, card)
+	}
 	// Reading takes a while: a card changed in the meantime has already been drawn by whoever
 	// changed it, and writing this reading would undo that.
 	now, err := Load(dir)
@@ -27,11 +43,15 @@ func Collect(ctx context.Context, dir string, r Rainmeter, s Sources) error {
 	for _, id := range IDs {
 		view, on := views[id]
 		if !on || now.Language != cfg.Language || !reflect.DeepEqual(now.Cards[id], cfg.Cards[id]) {
+			delete(views, id)
 			continue
 		}
 		if err := errors.Join(r.WriteData(id, view), r.Redraw(id, cfg.Cards[id], view)); err != nil {
 			log.Printf("winforge: widget %s: %v", id, err)
 		}
+	}
+	if only == "" {
+		actions.autoRestart(ctx, s, now, views)
 	}
 	return nil
 }

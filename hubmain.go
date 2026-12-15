@@ -48,7 +48,9 @@ func runHub(args []string) error {
 	app.hubMode = true
 	stop, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go widgets.Run(stop, app.currentProfilesDir, widgets.FindRainmeter, widgets.SystemSources(), widgets.Interval)
+	sources := widgets.SystemSources()
+	go widgets.Run(stop, app.currentProfilesDir, widgets.FindRainmeter, sources, widgets.Interval)
+	go widgets.WatchActions(stop, app.currentProfilesDir, widgets.FindRainmeter, sources)
 
 	// Without the launcher there is no window to load: only the cards are fed.
 	if !app.HubSettings().Enabled {

@@ -39,13 +39,13 @@ var words = map[string]map[string]string{
 		"noTool": "%s is not installed", "toolFailed": "%s did not answer", "openPRs": "%d open pull requests", "waiting": "%d waiting for review",
 		"containers": "%d containers running", "reclaimable": "%s reclaimable", "claude": "Claude Code: %d today · %d this week", "noSensors": "LibreHardwareMonitor's web server is off",
 		"runners": "%d/%d online · %d busy", "disks": "Storage", "projects": "Projects", "free": "%s free of %s", "used": "%d%% used",
-		"missing": "not found", "clean": "clean", "changed": "%d changed", "summary": "%d repositories · %d with changes",
+		"missing": "not found", "stopped": "stopped", "clean": "clean", "changed": "%d changed", "summary": "%d repositories · %d with changes",
 		"noFolders": "Choose folders in WinForge", "noGit": "git is not available", "error": "ERROR", "gone": "Folder not found: %s"},
 	"es": {"nothingToReview": "Nada que revisar", "noRequests": "No hay revisiones pendientes", "oneChange": "1 cambio", "dirty": "%d con cambios", "repos": "%d repos", "allOnline": "TODOS EN LÍNEA", "someOffline": "%d CAÍDOS", "waitingHead": "%d ESPERAN", "upToDate": "AL DÍA", "running": "ACTIVO", "idle": "EN REPOSO", "active": "ACTIVO", "offline": "APAGADO", "now": "activo ahora", "today": "Sesiones hoy", "week": "Sesiones, últimos 7 días", "localOnly": "Solo archivos de sesión locales.", "images": "Imágenes (%d)", "volumes": "Volúmenes", "cache": "Caché de compilación", "network": "RED", "ramOf": "GB usados de %d GB", "github": "GitHub", "reviews": "Por revisar", "docker": "Docker", "ai": "IA", "monitor": "Sistema",
 		"noTool": "%s no está instalado", "toolFailed": "%s no respondió", "openPRs": "%d pull requests abiertos", "waiting": "%d esperando revisión",
 		"containers": "%d contenedores en marcha", "reclaimable": "%s recuperables", "claude": "Claude Code: %d hoy · %d esta semana", "noSensors": "El servidor web de LibreHardwareMonitor está apagado",
 		"runners": "%d/%d conectados · %d ocupados", "disks": "Almacenamiento", "projects": "Proyectos", "free": "%s libres de %s", "used": "%d%% usado",
-		"missing": "no encontrado", "clean": "limpio", "changed": "%d cambios", "summary": "%d repositorios · %d con cambios",
+		"missing": "no encontrado", "stopped": "parado", "clean": "limpio", "changed": "%d cambios", "summary": "%d repositorios · %d con cambios",
 		"noFolders": "Elige carpetas en WinForge", "noGit": "git no está disponible", "error": "ERROR", "gone": "No existe la carpeta: %s"},
 }
 
@@ -87,6 +87,7 @@ func (s Sources) Collect(ctx context.Context, id string, card Card, lang string)
 		view, err = s.monitor(ctx, lang)
 	}
 	view.ID, view.Lang, view.Title = id, lang, Title(id, lang)
+	view.controls = containerCard(id) && actionMode(card.Click)
 	if err != nil {
 		view.Status, view.Error = word(lang, "error"), err.Error()
 		return view

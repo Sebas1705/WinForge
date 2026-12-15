@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"os"
@@ -14,11 +15,14 @@ import (
 // Item is one row of a card.
 type Item struct {
 	Title   string
+	Name    string // full Docker container name, used by the collector
 	Detail  string
 	Right   string
 	Color   string // "#rrggbb" of the row's mark; empty hides it
 	Open    string // folder or https address opened on click
 	Percent int    // how full the row's bar is
+	state   string // Docker state
+	status  string // Docker status, including health
 }
 
 // View is what a card shows now.
@@ -37,6 +41,7 @@ type View struct {
 	MoreHeadColor string
 	Error         string
 	Sensors       *Sensors // set for the monitor card, whose skin reads them itself
+	controls      bool     // container controls are enabled
 }
 
 // Sanitize removes what Rainmeter would read as syntax and cuts the text to max characters.
@@ -104,6 +109,14 @@ func Data(view View) []byte {
 	var b strings.Builder
 	set := func(key, value string) { fmt.Fprintf(&b, "%s=%s\n", key, value) }
 	b.WriteString("[Variables]\n")
+	if view.controls {
+		// The click handler checks that Rainmeter is displaying the rows currently on disk.
+		hash := sha256.New()
+		for _, item := range view.Items[:min(len(view.Items), maxList)] {
+			fmt.Fprintf(hash, "%q %t\n", item.Name, item.canStart())
+		}
+		set("ActionRows", fmt.Sprintf("%x", hash.Sum(nil)))
+	}
 	set("Status", Sanitize(view.Status, 20))
 	set("Summary", Sanitize(view.Summary, 60))
 	set("Note", Sanitize(view.Note, 60))
@@ -121,6 +134,9 @@ func Data(view View) []byte {
 			set(prefix+"C"+k, rgb(item.Color))
 			set(prefix+"P"+k, strconv.Itoa(min(max(item.Percent, 0), 100)))
 			set(prefix+"O"+k, openTarget(item.Open))
+			if view.controls && item.canStart() {
+				set(prefix+"S"+k, "1")
+			}
 		}
 	}
 	list("", view.Head, view.HeadColor, view.Items)

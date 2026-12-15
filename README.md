@@ -53,6 +53,7 @@ tools and a system monitor. Choose which are shown, their size, colour, title, p
 save, apply or drop them from its page. Exported profiles include the folder paths; share codes leave widgets out. GitHub, review and runner cards read through your own signed-in `gh` CLI, and the monitor reads
 LibreHardwareMonitor's local web server. Claude Code activity counts session files by date and never opens them. Settings can be exported and imported; the file holds folder paths, never tokens. WinForge only
 writes inside its own `WinForge` skins folder, and stays in the background from sign-in while a card is on.
+The Docker and CI runners cards offer optional stop, start, one-time restart, and automatic restart controls.
 
 ## Trust model
 

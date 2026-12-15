@@ -37,8 +37,8 @@ Designing new card types, other widget engines, editing third-party skins, synci
 | Projects | git repositories | folders to scan, order, only with changes |
 | GitHub | `gh` | owners or repositories to include or exclude, open pull requests |
 | Reviews | `gh` | owners to include or exclude |
-| CI runners | `docker`, `gh` | container name filter |
-| Docker | `docker` | which summaries to show |
+| CI runners | `docker`, `gh` | container name filter, row click mode, automatic restart |
+| Docker | `docker` | which summaries to show, row click mode, automatic restart |
 | AI | Ollama, Claude transcript file dates | which of the two |
 | System monitor | LibreHardwareMonitor local server | which sensors (last stage) |
 
@@ -56,7 +56,20 @@ previous settings. Folders that do not exist on this PC are reported and skipped
 ## Safety
 
 Titles from GitHub and values from an imported file end up in skin files, where Rainmeter can run commands. They are stripped
-of Rainmeter syntax, and clicks only open `https` links to the source's site or existing local folders.
+of Rainmeter syntax. Default clicks open `https` links to the source's site, existing local folders, or Docker Desktop.
+
+## Container controls
+
+The Docker and CI runners cards can open their usual targets, stop a container, or restart it once. Open is the default.
+A second click within four seconds confirms a container action. In either action mode, confirming a stopped row starts it.
+Automatic restart is off by default. When enabled, WinForge retries exited, dead, or unhealthy containers up to three
+times until they are seen running and healthy. The CI runners card applies its name filter. A container stopped from a
+card stays on hold until it is started or restarted from a card, or WinForge exits.
+
+On confirmation the skin writes only the selected mode, section, and row index to `action.txt` in its own folder.
+WinForge consumes the request, checks the current settings, and resolves and validates the name against its last published
+rows before calling Docker. Keeping the Docker command in WinForge prevents skin text and request files from supplying
+arbitrary commands or container names.
 
 ## Existing cards
 
