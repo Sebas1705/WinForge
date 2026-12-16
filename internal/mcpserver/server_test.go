@@ -86,11 +86,17 @@ func startServer(t *testing.T, s setup) *harness {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	h.in = inW
+	// io.Pipe completes a write as soon as the reader has the bytes, before it has stored the message, so
+	// served is signalled only once the reader has drained all output.
+	drained := make(chan struct{})
 	go func() {
-		h.served <- srv.Serve(context.Background(), inR, outW)
+		err := srv.Serve(context.Background(), inR, outW)
 		outW.Close()
+		<-drained
+		h.served <- err
 	}()
 	go func() {
+		defer close(drained)
 		buf := make([]byte, 0, 64<<10)
 		tmp := make([]byte, 64<<10)
 		for {
