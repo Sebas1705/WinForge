@@ -688,6 +688,7 @@ export default function App() {
                     </div>
                 )}
                 {state?.startupError && <div className="banner warn" role="alert"><span className="grow">{state.startupError}</span></div>}
+                {state?.pendingSkipped?.length && !run ? <div className="banner info" role="status"><span className="grow">{t("pending.skipped", {ids: state.pendingSkipped.join(", ")})}</span></div> : null}
                 {state?.pending && !run && (
                     <div className="banner info" role="region" aria-label={t("pending.title")}>
                         <Icon name="refresh" size={16}/>

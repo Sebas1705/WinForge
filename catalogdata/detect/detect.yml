@@ -958,9 +958,6 @@
 - id: intellij-idea-ultimate-edition
   registry:
     - "^IntelliJ IDEA Ultimate Edition(\\s+(version\\s+)?v?\\d|\\s*[\\(\\[]|\\s+x(64|86)\\b|\\s*$)"
-- id: internet-download-manager
-  registry:
-    - "^Internet Download Manager(\\s+(version\\s+)?v?\\d|\\s*[\\(\\[]|\\s+x(64|86)\\b|\\s*$)"
 - id: irfanview
   registry:
     - "^IrfanView(\\s+(version\\s+)?v?\\d|\\s*[\\(\\[]|\\s+x(64|86)\\b|\\s*$)"

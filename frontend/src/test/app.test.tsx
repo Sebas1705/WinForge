@@ -218,6 +218,31 @@ describe("installing", () => {
     });
 });
 
+describe("apps that left the catalog", () => {
+    const withMissing = () => {
+        const state = makeState({pendingSkipped: ["old-tool"]});
+        state.profiles.find((x) => x.id === "mine")!.unknownApps = ["old-tool"];
+        api.GetState.mockResolvedValue(state);
+    };
+
+    it("names them on the saved profile and keeps the rest installable", async () => {
+        withMissing();
+        const user = await openApp();
+        await go(user, /Profiles/);
+        const card = await screen.findByRole("button", {name: /Mine/});
+        expect(card).toHaveTextContent("1 not in catalog");
+        await user.click(card);
+        expect(screen.getByText("Not in this catalog, so installing skips them: old-tool.")).toBeInTheDocument();
+        expect(screen.getByRole("button", {name: /Install what.s missing/})).toBeEnabled();
+    });
+
+    it("says which apps of an unfinished run will not be installed", async () => {
+        withMissing();
+        await openApp();
+        expect(screen.getByText("These apps are no longer in the catalog and will not be installed: old-tool.")).toBeInTheDocument();
+    });
+});
+
 describe("profiles", () => {
     async function openMine(user: ReturnType<typeof userEvent.setup>) {
         await go(user, /Profiles/);

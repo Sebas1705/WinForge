@@ -138,7 +138,7 @@ func (r *rt) prepareInstallTool() mcpkit.Tool {
 			if s.noWinget && needsWinget(built.plan) {
 				return mcpkit.Fail("%s; nothing was stored", system.ErrNoWinget.Error()), nil
 			}
-			sum := installSummary{Kind: "install", Target: target, planOut: built.out, Elevated: elevated(e), Warnings: warnings(s.warning)}
+			sum := installSummary{Kind: "install", Target: target, planOut: built.out, Elevated: elevated(e), Warnings: append(warnings(s.warning), missingWarnings(e, cat, a.ProfileID)...)}
 			return store(c, "install", sum, built.plan, r.execute("install", "install", built.plan, nil)), nil
 		},
 	}

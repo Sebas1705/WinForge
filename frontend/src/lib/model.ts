@@ -43,6 +43,8 @@ export interface ProfileInfo extends Profile {
     resolvedRecipes: string[];
     /** How many things differ on this PC since the profile was last applied; 0 when none or never recorded. */
     changes?: number;
+    /** Ids a saved profile names that this catalog does not have; installing skips them. */
+    unknownApps?: string[];
 }
 
 export interface State {
@@ -54,6 +56,8 @@ export interface State {
     wingetError?: string;
     /** A run that stopped before finishing and can be continued. */
     pending?: { title: string; steps: Step[] };
+    /** Apps of that run this catalog no longer has; they are not continued. */
+    pendingSkipped?: string[];
     /** Set when WinForge could not open its settings folder at startup. */
     startupError?: string;
 }

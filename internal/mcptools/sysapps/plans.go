@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Sebas1705/WinForge/internal/appconfig"
 	"github.com/Sebas1705/WinForge/internal/catalog"
@@ -39,6 +40,20 @@ func userProfiles(e *mcpkit.Env, cat *catalog.Catalog) ([]catalog.Profile, error
 		return nil, nil // no data folder: no own profiles
 	}
 	return (&profile.Store{Dir: dir}).List(cat)
+}
+
+// missingWarnings names the apps a saved profile lists that the catalog does not have, which every
+// plan made from it leaves out.
+func missingWarnings(e *mcpkit.Env, cat *catalog.Catalog, id string) []string {
+	dir, err := profileFolder(e)
+	if err != nil || id == "" || cat.Profiles[id] != nil {
+		return nil
+	}
+	missing := (&profile.Store{Dir: dir}).Missing(id, cat)
+	if len(missing) == 0 {
+		return nil
+	}
+	return []string{"not in this catalog, so skipped: " + strings.Join(missing, ", ")}
 }
 
 // installArgs is the argument of the install tools: a profile or a list of apps, never both.

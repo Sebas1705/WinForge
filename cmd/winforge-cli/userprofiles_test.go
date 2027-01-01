@@ -232,3 +232,22 @@ func TestRecipesUsageMistakes(t *testing.T) {
 		t.Errorf("an empty folder is not an error: exit %d\n%s", code, out)
 	}
 }
+
+// winget-pkgs removes packages, so a saved profile can name an app the catalog no longer has.
+func TestASavedProfileNamesTheAppThatLeftTheCatalog(t *testing.T) {
+	r, _, profiles := userRig(t)
+	p := catalog.Profile{ID: "my-pc", Name: "My PC", Kind: "custom", Apps: []catalog.ProfileApp{{ID: "git"}, {ID: "gone-app"}}}
+	if err := (&profile.Store{Dir: profiles}).Save(p); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errw := r.run("plan", "my-pc", "--json")
+	if code != exitcode.OK {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errw)
+	}
+	if got := strings.Join(planSteps(t, out), ","); !strings.Contains(got, "app:git") || strings.Contains(got, "gone-app") {
+		t.Errorf("steps %q", got)
+	}
+	if !strings.Contains(errw, "not in this catalog") || !strings.Contains(errw, "gone-app") {
+		t.Errorf("the skipped app was not named: %q", errw)
+	}
+}

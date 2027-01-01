@@ -496,3 +496,16 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestSavedProfileNamesTheAppThatLeftTheCatalog(t *testing.T) {
+	r := newRig(t)
+	mine := catalog.Profile{ID: "mine", Name: "My set", Kind: "custom", Apps: []catalog.ProfileApp{{ID: "alpha"}, {ID: "gone-app"}}}
+	must(t, (&profile.Store{Dir: filepath.Join(r.appData, "profiles")}).Save(mine))
+
+	for tool, args := range map[string]string{"winforge_profile_get": `{"id":"mine"}`, "winforge_install_plan": `{"profileId":"mine"}`} {
+		m := r.ok(tool, args)
+		if got := fmt.Sprint(m["warnings"]); !strings.Contains(got, "skipped: gone-app") {
+			t.Errorf("%s: warnings %s", tool, got)
+		}
+	}
+}
