@@ -249,6 +249,8 @@ type State struct {
 	// Pending is a run that stopped before finishing (failed steps, a restart,
 	// a crash) and can be continued.
 	Pending *install.Pending `json:"pending,omitempty"`
+	// PendingSkipped are apps of that run which this catalog no longer has; they are not continued.
+	PendingSkipped []string `json:"pendingSkipped,omitempty"`
 	// StartupError is set when the settings folder could not be opened.
 	StartupError string `json:"startupError,omitempty"`
 }
@@ -261,6 +263,8 @@ type ProfileInfo struct {
 	ResolvedRecipes []string `json:"resolvedRecipes"`
 	// Changes is how many things differ on this PC since the profile was last applied; 0 when none or never recorded.
 	Changes int `json:"changes"`
+	// UnknownApps are ids a saved profile names that this catalog does not have; installing skips them.
+	UnknownApps []string `json:"unknownApps,omitempty"`
 }
 
 // GetState rescans the PC and returns the full UI state.
@@ -294,6 +298,7 @@ func (a *App) GetState() (State, error) {
 	for _, id := range ids {
 		st.Profiles = append(st.Profiles, a.profileInfo(*profiles[id], true))
 	}
+	st.PendingSkipped = a.pendingSkipped() // before livePending, which forgets a run with nothing left
 	st.Pending = a.livePending(installed)
 	st.StartupError = a.StartupError()
 	store := a.profileStore()
@@ -307,7 +312,9 @@ func (a *App) GetState() (State, error) {
 		return st, err
 	}
 	for _, p := range user {
-		st.Profiles = append(st.Profiles, a.profileInfo(p, false))
+		info := a.profileInfo(p, false)
+		info.UnknownApps = store.Missing(p.ID, a.cat)
+		st.Profiles = append(st.Profiles, info)
 	}
 	a.attachDrift(&st, installed)
 	return st, nil

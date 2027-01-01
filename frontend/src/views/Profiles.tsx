@@ -90,6 +90,7 @@ export function Profiles(p: {
                                     <span className="line muted">{pt(x).desc}</span>
                                     <span className="foot">
                                         <span className="mono muted small">{t("profiles.appCount", {n: tl.total})}</span>
+                                        {x.unknownApps?.length ? <span className="pill">{t("profiles.unknownBadge", {n: x.unknownApps.length})}</span> : null}
                                         {(x.changes ?? 0) > 0 && <span className="pill changed">{x.changes === 1 ? t("drift.badgeOne") : t("drift.badge", {n: x.changes ?? 0})}</span>}
                                         <Ring size={34} stroke={4} value={tl.total ? tl.have / tl.total : 0} tone={full ? "ok" : "accent"} label={t("tally.installed", {have: tl.have, total: tl.total})}>
                                             {full ? <Icon name="check" size={14}/> : <span className="mono tiny">{tl.have}</span>}
@@ -159,6 +160,8 @@ function ProfileDetail(p: {
                     {full ? <Icon name="check" size={26}/> : <span className="ringnum">{tally.have}<small>/{tally.total}</small></span>}
                 </Ring>
             </header>
+
+            {current.unknownApps?.length ? <div className="banner info" role="note"><span className="grow">{t("profiles.unknownApps", {ids: current.unknownApps.join(", ")})}</span></div> : null}
 
             <div className="actions">
                 <button className="primary big" disabled={toInstall.length === 0} onClick={installSelected}>

@@ -3417,16 +3417,6 @@
       "9e0df4dd26d087b6caa8904ae32c67a28b5236d90178c54c4d08a2d635efa352"
     ]
   },
-  "internet-download-manager": {
-    "version": "6.43.16",
-    "publisher": "Tonec Inc.",
-    "installerHosts": [
-      "download.internetdownloadmanager.com"
-    ],
-    "installerSha256": [
-      "276aa7e4ff7682445b011ebe6ac3920e7eca6ece7d3f6723b1f1cb515164461b"
-    ]
-  },
   "irfanview": {
     "version": "4.76",
     "publisher": "Irfan Skiljan",

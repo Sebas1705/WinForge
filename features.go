@@ -45,6 +45,21 @@ func (a *App) livePending(installed map[string]system.Installed) *install.Pendin
 	return p
 }
 
+// pendingSkipped lists the apps of the stored unfinished run that this catalog does not have.
+func (a *App) pendingSkipped() []string {
+	p := a.loadPending()
+	if p == nil {
+		return nil
+	}
+	var out []string
+	for _, s := range p.Steps {
+		if s.Kind == install.StepApp && a.cat.Apps[s.ID] == nil {
+			out = append(out, s.ID)
+		}
+	}
+	return out
+}
+
 // ResumePending runs what the last run left undone.
 func (a *App) ResumePending() error {
 	a.mu.Lock()

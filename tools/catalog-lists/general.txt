@@ -167,7 +167,6 @@ media|AriaNg.AriaNg
 media|Persepolis.PersepolisDownloadManager
 media|FreeDownloadManager.FreeDownloadManager
 media|XtremeDownloadManager.XDM
-media|Tonec.InternetDownloadManager
 media|SoundSwitch.SoundSwitch
 media|MP3Tag.Mp3tag
 media|MusicBrainz.Picard
@@ -714,7 +713,6 @@ system|Microsoft.Sysinternals.ZoomIt
 system|Microsoft.Sysinternals.Whois
 utilities|Nirsoft.WirelessNetView
 utilities|Nirsoft.BlueScreenView
-utilities|Tonec.IDM
 utilities|Uptime.Uptime
 utilities|SumatraPDF.SumatraPDF.Alpha
 system|SoftwareOK.Q-Dir

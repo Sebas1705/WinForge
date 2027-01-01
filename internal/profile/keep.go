@@ -38,6 +38,22 @@ func (s *Store) SaveKeeping(p catalog.Profile, cat *catalog.Catalog) error {
 	return s.Save(p)
 }
 
+// Missing lists the app ids the stored profile id names that cat does not have, for example one that
+// winget-pkgs removed. List leaves them out, so whoever shows or runs the profile has to say so.
+func (s *Store) Missing(id string, cat *catalog.Catalog) []string {
+	p := s.stored(id)
+	if p == nil {
+		return nil
+	}
+	var out []string
+	for _, a := range p.Apps {
+		if cat.Apps[a.ID] == nil && !slices.Contains(out, a.ID) {
+			out = append(out, a.ID)
+		}
+	}
+	return out
+}
+
 // SetWidgets puts the desktop cards into a stored profile, or takes them out with nil.
 func (s *Store) SetWidgets(id string, cards *widgets.Config) error {
 	p := s.stored(id)

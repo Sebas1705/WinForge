@@ -589,7 +589,7 @@ func (r *rt) profileGetTool() mcpkit.Tool {
 				return mcpkit.Fail("could not scan this PC: %s", err.Error()), nil
 			}
 			out.Drift = d
-			out.Warnings = warnings(warn)
+			out.Warnings = append(warnings(warn), missingWarnings(e, cat, p.ID)...)
 			return mcpkit.JSON(out), nil
 		},
 	}
@@ -712,7 +712,7 @@ func (r *rt) installPlanTool() mcpkit.Tool {
 			if err != nil {
 				return mcpkit.Fail("%s", err.Error()), nil
 			}
-			return mcpkit.JSON(installPlanOut{Target: target, planOut: built.out, Warnings: warnings(s.warning)}), nil
+			return mcpkit.JSON(installPlanOut{Target: target, planOut: built.out, Warnings: append(warnings(s.warning), missingWarnings(e, cat, a.ProfileID)...)}), nil
 		},
 	}
 }

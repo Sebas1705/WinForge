@@ -646,15 +646,6 @@
   winget: MediaHuman.YouTubeDownloader
   publisher: "MediaHuman"
 
-- id: internet-download-manager
-  name: "Internet Download Manager"
-  category: media
-  description: "Internet Download Manager (IDM) is a tool to increase download speeds by up to 5 times, resume and schedule downloads."
-  homepage: https://www.internetdownloadmanager.com/
-  license: "Proprietary"
-  winget: Tonec.InternetDownloadManager
-  publisher: "Tonec Inc."
-
 - id: musicbrainz-picard
   name: "MusicBrainz Picard"
   category: media

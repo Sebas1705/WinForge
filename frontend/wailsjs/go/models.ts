@@ -2789,6 +2789,7 @@ export namespace main {
 	    resolved: string[];
 	    resolvedRecipes: string[];
 	    changes: number;
+	    unknownApps?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ProfileInfo(source);
@@ -2808,6 +2809,7 @@ export namespace main {
 	        this.resolved = source["resolved"];
 	        this.resolvedRecipes = source["resolvedRecipes"];
 	        this.changes = source["changes"];
+	        this.unknownApps = source["unknownApps"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2931,6 +2933,7 @@ export namespace main {
 	    featured: string[];
 	    wingetError?: string;
 	    pending?: install.Pending;
+	    pendingSkipped?: string[];
 	    startupError?: string;
 	
 	    static createFrom(source: any = {}) {
@@ -2946,6 +2949,7 @@ export namespace main {
 	        this.featured = source["featured"];
 	        this.wingetError = source["wingetError"];
 	        this.pending = this.convertValues(source["pending"], install.Pending);
+	        this.pendingSkipped = source["pendingSkipped"];
 	        this.startupError = source["startupError"];
 	    }
 	

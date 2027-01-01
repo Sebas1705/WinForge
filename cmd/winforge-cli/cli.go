@@ -646,8 +646,8 @@ func (c *cmdCtx) target(args []string) (id, name string, res *catalog.Resolved, 
 			if list, err := s.List(c.cat); err == nil {
 				for _, p := range list {
 					if p.ID == id {
-						// List dropped what this catalog does not know; re-reading the file would only repeat that.
-						return c.resolveImported(&profile.Imported{Profile: p})
+						// List dropped what this catalog does not know; Missing reads the file again to name it.
+						return c.resolveImported(&profile.Imported{Profile: p, UnknownApps: s.Missing(p.ID, c.cat)})
 					}
 				}
 			}
