@@ -15,7 +15,7 @@ const NO_APPLY = new Set(["recipes", "manual"]);
 
 type InstallDone = (o: { ran: boolean; failed: string[] }) => void;
 
-/** The restore wizard: ten steps over a verified copy. Progress lives in the Go side, so closing the app keeps it. */
+/** The restore wizard: steps over a verified copy. Progress lives in the Go side, so closing the app keeps it. */
 export function Restore(p: { say: (m: string) => void; onInstallProfile: (profile: Profile, done: InstallDone) => void }) {
     const [summary, setSummary] = usePageState<RestoreSummary | null>("restore:summary", null);
     const [idx, setIdx] = usePageState("restore:idx", 0);

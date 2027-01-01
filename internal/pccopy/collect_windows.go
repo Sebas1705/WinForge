@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
+	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/system"
 	"github.com/Sebas1705/WinForge/internal/winfeatures"
 )
@@ -27,6 +28,7 @@ func SystemSources(repoRoot string) Sources {
 		Env:       userEnvironment,
 		Programs:  installedPrograms,
 		Features:  winfeatures.NewSystem().OptionalFeatures,
+		Registry:  privacy.NewSystem().Get,
 		SteamDirs: steamDirs(),
 		RepoRoot:  repoRoot,
 	}

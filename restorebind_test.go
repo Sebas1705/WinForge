@@ -13,6 +13,7 @@ import (
 	"github.com/Sebas1705/WinForge/internal/catalog"
 	"github.com/Sebas1705/WinForge/internal/localrecipes"
 	"github.com/Sebas1705/WinForge/internal/pccopy"
+	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/profile"
 	"github.com/Sebas1705/WinForge/internal/restore"
 	"github.com/Sebas1705/WinForge/internal/settings"
@@ -25,6 +26,11 @@ func (r *fakeUserReg) Get(name string) (string, bool, bool, error) {
 	return v, false, ok, nil
 }
 func (r *fakeUserReg) Set(name, value string, _ bool) error { r.vals[name] = value; return nil }
+
+// noPrefs is a PC without any preference set. Writing to it stops the test.
+type noPrefs struct{ privacy.System }
+
+func (noPrefs) Get(string, string) (privacy.Value, error) { return privacy.Value{}, nil }
 
 // restoreApp is an App whose restore wizard works on a temporary PC.
 func restoreApp(t *testing.T) (*App, *fakeUserReg, *[]string) {
@@ -44,6 +50,7 @@ func restoreApp(t *testing.T) (*App, *fakeUserReg, *[]string) {
 		reg:        reg,
 		features:   func() (map[string]int, error) { return map[string]int{}, nil },
 		recipes:    localrecipes.Sources{Approvals: recipes, Dirs: []string{recipes}},
+		prefs:      noPrefs{},
 		privateDir: filepath.Join(dir, "private"),
 	}
 	return a, reg, &events
@@ -115,7 +122,7 @@ func TestRestoreOpenVerifiesTheCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sum.Verified || sum.Host != "OLD-PC" || len(sum.Steps) != 10 || sum.Steps[0].ID != "apps" || sum.Steps[9].ID != "manual" || sum.Steps[5].Count != 1 {
+	if !sum.Verified || sum.Host != "OLD-PC" || len(sum.Steps) != 11 || sum.Steps[0].ID != "apps" || sum.Steps[10].ID != "manual" || sum.Steps[5].Count != 1 {
 		t.Errorf("summary = %+v", sum)
 	}
 }
@@ -187,6 +194,21 @@ func TestRestoreApplyHandsOnTheAppsAndWritesTheEnvironment(t *testing.T) {
 		if e.ID == "vlc" && !e.Done {
 			t.Errorf("recorded app is not done: %+v", e)
 		}
+	}
+}
+
+func TestRestoreOffersTheCopiedPreferences(t *testing.T) {
+	a, _, _ := restoreApp(t)
+	sum, err := a.RestoreOpen(writeCopy(t, []string{"git"}, pccopy.Inventory{Preferences: []pccopy.Preference{{ID: "transparency", Value: "0"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := sum.Steps[7]; s.ID != "preferences" || s.Count != 1 || sum.Steps[6].ID != "features" || sum.Steps[8].ID != "tools" {
+		t.Errorf("steps = %+v", sum.Steps)
+	}
+	entries, err := a.RestorePreview("preferences")
+	if err != nil || len(entries) != 1 || !entries[0].Ticked {
+		t.Errorf("entries = %+v, %v", entries, err)
 	}
 }
 

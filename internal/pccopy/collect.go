@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sebas1705/WinForge/internal/privacy"
 	"github.com/Sebas1705/WinForge/internal/system"
 )
 
@@ -26,7 +27,9 @@ type Sources struct {
 	// Programs returns the display names of the uninstall registry.
 	Programs func() ([]string, error)
 	// Features returns the state of the Windows optional features; 1 is enabled.
-	Features  func() (map[string]int, error)
+	Features func() (map[string]int, error)
+	// Registry reads one value below HKEY_CURRENT_USER.
+	Registry  func(path, name string) (privacy.Value, error)
 	SteamDirs []string
 	RepoRoot  string
 	// GoBin is the folder `go install` writes to.
@@ -78,6 +81,9 @@ func Collect(ctx context.Context, s Sources, inCatalog func(wingetID string) boo
 		}
 	}
 	collectSteam(s.SteamDirs, &inv)
+	if s.Registry != nil {
+		collectPreferences(s, &inv)
+	}
 
 	slices.SortFunc(inv.Packages, func(a, b Package) int { return cmp.Compare(a.ID, b.ID) })
 	slices.Sort(inv.Programs)

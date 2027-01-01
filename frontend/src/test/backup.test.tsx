@@ -87,7 +87,7 @@ describe("creating a backup", () => {
 });
 
 const coverage = (o: Partial<Coverage> = {}): Coverage => ({
-    counts: {apps: 3, packages: 12, programs: 40, games: 2, env: 5, features: 1, npm: 4, go: 1, ollama: 0, repos: 6, recipes: 0, profiles: 2, sets: 1, folders: 0},
+    counts: {apps: 3, packages: 12, programs: 40, games: 2, env: 5, features: 1, npm: 4, go: 1, ollama: 0, repos: 6, preferences: 9, recipes: 0, profiles: 2, sets: 1, folders: 0},
     gaps: [{source: "ollama", reason: "ollama is not running"}],
     onlyHere: [{path: "tools/scratch"}],
     recipes: [],
@@ -114,6 +114,7 @@ describe("a copy of everything on this PC", () => {
         await user.click(screen.getByRole("button", {name: "Create backup…"}));
         const review = await screen.findByRole("region", {name: "Before you save"});
         expect(within(review).getByText(/ollama is not running/)).toBeInTheDocument();
+        expect(within(review).getByText(/Windows preferences: 9 ·/)).toBeInTheDocument();
         expect(within(review).getByText("tools/scratch")).toBeInTheDocument();
         expect(within(review).getByText("D:\\Proyectos\\app\\.env")).toBeInTheDocument();
         expect(within(review).getByText(/not encrypted/)).toBeInTheDocument();
